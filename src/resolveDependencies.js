@@ -165,4 +165,4 @@ async function resolveDependencies(
   return resolved;
 }
 
-module.exports = { resolveDependencies };
+module.exports = { resolveDependencies, isGithubOrTarballSpec };

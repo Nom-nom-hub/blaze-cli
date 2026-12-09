@@ -659,4 +659,4 @@ async function installTree(tree, destDir, options = {}) {
   }));
 }
 
-module.exports = { installTree, runLifecycleScript };
+module.exports = { installTree, runLifecycleScript, parseGithubSpec, sanitizePackageDirName };
