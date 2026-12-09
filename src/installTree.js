@@ -239,7 +239,7 @@ async function downloadWithRetry(url, dest, headers = {}, maxRetries = 3) {
   throw lastErr;
 }
 
-const { downloadWithSSH, getGitHubAuthHeaders } = require('./sshHelper');
+const { downloadWithSSH, getGitHubAuthHeaders, hasSSHKeys } = require('./sshHelper');
 
 async function validateGithubOrTarballSpec(spec, gh) {
   // Cheap early-out for tarball URLs.
@@ -359,16 +359,17 @@ async function installTree(tree, destDir, options = {}) {
       await fs.mkdir(TARBALL_CACHE_DIR, { recursive: true });
       // Auth context (shared across all candidate attempts and the direct
       // tarball path — branch choice doesn't affect auth headers).
+      // GitHub specs are fetched over HTTPS first so public repositories do
+      // not require an SSH key. SSH is only used as a fallback for private
+      // repositories where HTTPS returns 401/404.
       let headers = {};
-      let useSSH = false;
       if (tarballMeta.tarballUrl.includes('codeload.github.com')) {
-        const auth = await getGitHubAuthHeaders();
-        if (auth.useSSH) {
-          useSSH = true;
-        } else if (auth.Authorization) {
-          headers = auth;
+        const token = process.env.GITHUB_TOKEN;
+        if (token) {
+          headers = { Authorization: `token ${token}` };
         }
       }
+      const sshAvailable = await hasSSHKeys();
 
       const crypto = require("crypto");
 
@@ -430,12 +431,8 @@ async function installTree(tree, destDir, options = {}) {
           }
 
           try {
-            if (useSSH && tarballMeta.sshUrl) {
-              // Use SSH to clone and create tarball
-              await downloadWithSSH(tarballMeta.sshUrl, candidateRef, candidateTarballPath, isVerbose);
-            } else {
-              await downloadWithRetry(candidateTarballUrl, candidateTarballPath, headers, 3);
-            }
+            // HTTPS first: works for public repos without SSH keys.
+            await downloadWithRetry(candidateTarballUrl, candidateTarballPath, headers, 3);
             tarballPath = candidateTarballPath;
             tarballMeta.ref = candidateRef;
             tarballMeta.tarballUrl = candidateTarballUrl;
@@ -447,24 +444,42 @@ async function installTree(tree, destDir, options = {}) {
               ));
             }
             break;
-          } catch (err) {
-            lastErr = err;
-            // Clean up any partial tarball before continuing/rethrowing.
+          } catch (httpsErr) {
+            lastErr = httpsErr;
             await fs.unlink(candidateTarballPath).catch(() => {});
-            if (useSSH) {
-              // The git CLI doesn't surface a parseable "branch missing" error
-              // through the current spawn wiring, so for SSH we fall through
-              // to the next candidate on any failure when one is available,
-              // then rethrow the last error if all candidates are exhausted.
-              if (candidates.length > 1) {
-                console.warn(chalk.yellow(
-                  `[${name}] SSH attempt for ref '${candidateRef}' failed, trying next candidate.`
-                ));
-                continue;
+
+            // Fall back to SSH only when HTTPS fails and an SSH key exists.
+            if (sshAvailable && tarballMeta.sshUrl) {
+              try {
+                await downloadWithSSH(tarballMeta.sshUrl, candidateRef, candidateTarballPath, isVerbose);
+                tarballPath = candidateTarballPath;
+                tarballMeta.ref = candidateRef;
+                tarballMeta.tarballUrl = candidateTarballUrl;
+                usedCache = false;
+                downloaded = true;
+                if (!explicitPinned && candidates.length > 1) {
+                  console.log(chalk.cyan(
+                    `[${name}] Resolved default branch for ${info.version}: ${candidateRef}`
+                  ));
+                }
+                break;
+              } catch (sshErr) {
+                lastErr = sshErr;
+                await fs.unlink(candidateTarballPath).catch(() => {});
+                if (candidates.length > 1) {
+                  console.warn(chalk.yellow(
+                    `[${name}] HTTPS and SSH attempts for ref '${candidateRef}' failed, trying next candidate.`
+                  ));
+                  continue;
+                }
+                throw new Error(
+                  `GitHub install failed for ${name}: HTTPS download failed (${httpsErr.message}); SSH fallback failed (${sshErr.message}). ` +
+                  `For a private repository, configure GITHUB_TOKEN or an SSH key.`
+                );
               }
-              throw err;
             }
-            const is404 = err.response && err.response.status === 404;
+
+            const is404 = httpsErr.response && httpsErr.response.status === 404;
             if (is404 && candidates.length > 1) {
               console.warn(chalk.yellow(
                 `[${name}] Ref '${candidateRef}' not found, trying next candidate.`
@@ -478,10 +493,10 @@ async function installTree(tree, destDir, options = {}) {
                 console.error(chalk.red(`  2. Add your SSH key with 'ssh-add' for SSH authentication`));
               }
             }
-            if (err.response && (err.response.status === 403 || err.response.status === 404)) {
-              console.error(chalk.red(`HTTP ${err.response.status} for ${candidateTarballUrl}. Check repo access or token.`));
+            if (httpsErr.response && (httpsErr.response.status === 403 || httpsErr.response.status === 404)) {
+              console.error(chalk.red(`HTTP ${httpsErr.response.status} for ${candidateTarballUrl}. Check repo access or token.`));
             }
-            throw err;
+            throw httpsErr;
           }
         }
 
@@ -507,10 +522,14 @@ async function installTree(tree, destDir, options = {}) {
           usedCache = true;
         } else {
           try {
-            if (useSSH && tarballMeta.sshUrl) {
-              await downloadWithSSH(tarballMeta.sshUrl, tarballMeta.ref, directTarballPath, isVerbose);
-            } else {
+            try {
               await downloadWithRetry(directUrl, directTarballPath, headers, 3);
+            } catch (httpsErr) {
+              if (sshAvailable && tarballMeta.sshUrl) {
+                await downloadWithSSH(tarballMeta.sshUrl, tarballMeta.ref, directTarballPath, isVerbose);
+              } else {
+                throw httpsErr;
+              }
             }
             tarballPath = directTarballPath;
             usedCache = false;
@@ -660,4 +679,41 @@ async function installTree(tree, destDir, options = {}) {
   }));
 }
 
-module.exports = { installTree, runLifecycleScript, parseGithubSpec, sanitizePackageDirName };
+function buildCodeloadUrl(user, repo, ref) {
+  return `https://codeload.github.com/${user}/${repo}/tar.gz/${ref}`;
+}
+
+async function downloadGithubTarball({
+  url,
+  tarballPath,
+  headers = {},
+  sshUrl,
+  ref,
+  hasSSH = false,
+  httpsDownload,
+  sshDownload,
+} = {}) {
+  // HTTPS is always attempted first so public repositories do not require
+  // an SSH key. SSH is only used as a fallback when HTTPS fails.
+  const doHttps = httpsDownload || ((u, p, h) => downloadWithRetry(u, p, h, 3));
+  try {
+    await doHttps(url, tarballPath, headers);
+    return { transport: "https", ref, url };
+  } catch (httpsErr) {
+    if (hasSSH && sshUrl) {
+      const doSsh = sshDownload || ((s, r, p) => downloadWithSSH(s, r, p, false));
+      await doSsh(sshUrl, ref, tarballPath);
+      return { transport: "ssh", ref, url };
+    }
+    throw httpsErr;
+  }
+}
+
+module.exports = {
+  installTree,
+  runLifecycleScript,
+  parseGithubSpec,
+  sanitizePackageDirName,
+  buildCodeloadUrl,
+  downloadGithubTarball,
+};
