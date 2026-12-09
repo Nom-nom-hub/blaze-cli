@@ -55,14 +55,32 @@ blaze watch
 
 ## Installation
 
+Install globally (recommended, so the `blaze` command is on your PATH):
+
 ```
 npm install -g blaze-install
 ```
 
-Or use directly in your project:
+Then run commands as `blaze ...`.
+
+Or install in a single project:
 
 ```
 npm install blaze-install --save-dev
+```
+
+When installed locally, run blaze through npx (or `./node_modules/.bin/blaze`):
+
+```
+npx blaze ...
+```
+
+If your project has no `package.json` yet, create one first:
+
+```
+npm init -y
+# or
+npx blaze init
 ```
 
 ## Installing from GitHub or Tarball URLs
@@ -137,6 +155,7 @@ Blaze will now use your SSH key to fetch private GitHub repos. If you see errors
 Run in your project directory:
 
 ```
+blaze init                   # Create a new package.json file
 blaze install                # Install all dependencies from package.json
 blaze install <package>      # Add and install a package
 blaze uninstall <package>    # Remove a package and prune lockfile
