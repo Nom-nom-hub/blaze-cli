@@ -3,6 +3,7 @@ const fs = require("fs/promises");
 const path = require("path");
 const os = require("os");
 const axios = require("axios");
+require("./proxyConfig");
 const cliProgress = require("cli-progress");
 const chalk = require('chalk');
 

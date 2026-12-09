@@ -10,6 +10,7 @@ const fs = require("fs/promises");
 const fsSync = require("fs");
 const path = require("path");
 const axios = require("axios");
+require("./proxyConfig");
 const semver = require("semver");
 const glob = require("glob");
 const { spawn } = require("child_process");
@@ -401,6 +402,7 @@ async function publishPackage() {
   const pkg = await readPackageJson();
   const tar = require("tar");
   const axios = require("axios");
+require("./proxyConfig");
   const registry = getRegistryForPackage(pkg.name, config);
   const token = getAuthForRegistry(registry, config);
   const tarball = `${pkg.name}-${pkg.version}.tgz`;
@@ -985,6 +987,7 @@ async function main(args) {
       const devDeps = pkg.devDependencies || {};
       const all = { ...deps, ...devDeps };
       const axios = require("axios");
+require("./proxyConfig");
       const semver = require("semver");
       const pad = (str, len) => str + " ".repeat(Math.max(0, len - str.length));
       const { readLockfile } = require("./readLockfile");
@@ -1045,6 +1048,7 @@ async function main(args) {
     }
     if (command === "info") {
       const axios = require("axios");
+require("./proxyConfig");
       if (!rest[0]) {
         console.log("Usage: blaze info <package>");
         return;

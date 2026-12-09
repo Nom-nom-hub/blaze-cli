@@ -1,4 +1,5 @@
 const axios = require("axios");
+require("../proxyConfig");
 
 async function reportDepAges() {
   const pkg = require("../package.json");

@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const axios = require('axios');
+require('../proxyConfig');
 
 function getNpmrcMirrors() {
   const mirrors = [];

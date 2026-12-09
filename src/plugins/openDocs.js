@@ -1,4 +1,5 @@
 const axios = require("axios");
+require("../proxyConfig");
 const open = require("open");
 
 async function openDocs() {

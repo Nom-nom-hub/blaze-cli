@@ -1,4 +1,5 @@
 const axios = require("axios");
+require("../proxyConfig");
 
 async function fetchChangelogs() {
   const pkg = require("../package.json");

@@ -4,6 +4,7 @@ if (isVerbose) {
 }
 // This must be the first code executed in this file!
 const axios = require("axios");
+require("./proxyConfig");
 const fs = require("fs/promises");
 const path = require("path");
 const os = require("os");

@@ -1,5 +1,6 @@
 const semver = require("semver");
 const axios = require("axios");
+require("../proxyConfig");
 
 async function checkNodeVersionCompatibility() {
   const pkg = require("../package.json");

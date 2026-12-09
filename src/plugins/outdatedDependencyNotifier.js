@@ -1,4 +1,5 @@
 const axios = require("axios");
+require("../proxyConfig");
 const fs = require("fs");
 const path = require("path");
 
