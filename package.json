@@ -1,6 +1,6 @@
 {
   "name": "blaze-install",
-  "version": "1.12.13",
+  "version": "1.12.14",
   "description": "A new package manager",
   "main": "lib/index.js",
   "bin": {

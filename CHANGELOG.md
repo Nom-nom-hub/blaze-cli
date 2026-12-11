@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.12.14
+
+- **Fix:** GitHub specs (`user/repo`, `github:user/repo`) now install over the HTTPS codeload tarball first, with SSH kept as the fallback for private repos — public GitHub dependencies no longer require SSH keys or a git binary on the machine
+- **Fix:** HTTP requests are proxy-safe on Node 24 — traffic now tunnels through `https-proxy-agent` when a proxy is configured, instead of failing or bypassing the proxy
+- **Fix:** Spec parsing guards — scoped package names (`@scope/pkg`) always resolve as registry packages, and GitHub specs resolve to codeload consistently across install paths
+- **Docs:** Quickstart corrections — global vs local install, `npx` usage, and the `package.json` step now match how the tool actually behaves
+
 ## v1.11.12
 
 - **Fix:** Scoped npm packages such as `@sindresorhus/merge-streams` were treated as GitHub specs and failed with a 404 — the leading `@` marks a package as scoped, and a GitHub username can never start with one
