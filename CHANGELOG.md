@@ -1,5 +1,22 @@
 # Changelog
 
+## v2.1.2 — 2026-12-29
+
+### Fixed
+
+- **`blaze doctor` no longer flags transitive dependencies as an issue.**
+  Doctor now walks the dependency graph (lockfile edges merged with
+  installed manifests, nested `node_modules` and scoped packages
+  included, workspace dependencies treated as reachable) and reports
+  transitive packages as an info count only. Only packages reachable
+  from no declared dependency are reported as orphaned.
+- **`blaze fix` unused detection understands tool packages.** A direct
+  dependency referenced by name or by its bin command in scripts or
+  config files (e.g. `blaze-install` via `blaze`, `@tauri-apps/cli`
+  via `tauri`) is no longer reported as possibly unused.
+- `blaze list` shows the transitive count and true orphans instead of
+  dumping every non-direct package.
+
 ## v2.1.1 — 2026-12-29
 
 ### Fixed
