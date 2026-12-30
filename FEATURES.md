@@ -1,166 +1,136 @@
 # blaze-install Features
 
-blaze-install is a modern, blazing fast Node.js package manager with a rich set of features for developers, teams, and monorepos. Below is a comprehensive list of all implemented features, grouped by category, with details for each.
+What blaze-install 2.0 actually does, grouped by category. If a feature
+isn't listed here, blaze doesn't claim it — see "Known limits" at the end.
 
 ---
 
-## 🏗️ Core Package Management
+## Core package management
 
-- **Install dependencies** (`blaze install`)
-  - Installs all dependencies from package.json and lockfile, or adds a new package if specified.
-- **Add a package** (`blaze install <package>`)
-  - Installs and adds a package to dependencies or devDependencies.
-- **Uninstall a package** (`blaze uninstall <package>`)
-  - Removes a package and prunes the lockfile automatically.
-- **Update a package** (`blaze update <package>`)
-  - Updates a package to the latest version and prunes the lockfile.
-- **List installed packages** (`blaze list`)
-  - Shows all installed dependencies in a modern, readable format.
-- **Show outdated packages** (`blaze outdated`)
-  - Lists dependencies that are out of date.
-- **Show package info** (`blaze info <package>`)
-  - Displays detailed information about a package from the registry.
-- **Publish a package** (`blaze publish`)
-  - Publishes your package to the npm registry, respecting .npmrc settings.
-- **Bump version** (`blaze version <newversion>`)
-  - Bumps the version, commits, and tags the release.
-- **Clean node_modules & cache** (`blaze clean`)
-  - Removes node_modules and cleans the global cache. Also prunes the lockfile.
-- **Prune lockfile**
-  - Lockfile is automatically pruned after uninstall/update to remove stale dependencies.
-- **Full dependency tree resolution**
-  - Handles all dependencies and lockfile support for reproducible installs.
+- **Install** (`blaze install [pkg...]`, aliases `i`, `add`; no command =
+  install; `blaze <pkg>` is shorthand)
+  - Every package argument is installed and saved (`-S` default, `-D` for
+    devDependencies, `-E` for exact versions). With no arguments, installs
+    from `package.json`, verifying `blaze-lock.json` against it and
+    re-resolving on drift.
+- **Correct resolution**
+  - npm-style hoisting with nested placement on version conflicts — a
+    conflicting version is nested under its dependent, never silently
+    substituted. Ranges, dist-tags, scoped packages, `npm:` aliases,
+    `file:`/`link:`/`workspace:` specs, tarball URLs, and GitHub specs
+    (`user/repo`, `github:user/repo#ref`, HTTPS codeload first, SSH
+    fallback) are supported.
+- **Uninstall / update** (`blaze uninstall <pkg...>`, `blaze update [pkg...]`,
+  alias `upgrade`)
+  - Multi-package. Update installs and rewrites the lockfile, not just
+    `package.json`.
+- **Exec** (`blaze exec [-p pkg] <cmd> [args]`, alias `dlx`)
+  - Runs a package bin without installing it into the project.
+- **Global install** (`blaze install -g <pkg...>`)
+  - Installs to `~/.blaze_global` (or `$BLAZE_GLOBAL_PREFIX`).
+- **Run scripts** (`blaze run <script> [-- args]`)
+  - Forwards arguments, runs pre/post hooks, `node_modules/.bin` on PATH.
+- **List / outdated / info / graph**
+  - `blaze list [--json] [-g]`, `blaze outdated [--json]`,
+    `blaze info <pkg>[@version] [--json]`, `blaze graph` (Mermaid).
+- **Link / unlink** (`blaze link [pkg]`, `blaze unlink [pkg]`)
+- **Version** (`blaze version [x.y.z|patch|minor|major] [--git]`)
+  - Prints the blaze version, or bumps `package.json`; git commit/tag only
+    with `--git`.
+- **Clean / status**
+  - `blaze clean` removes `node_modules` (+ local cache); `--cache` also
+    clears `~/.blaze_cache`, `--store` also clears `~/.blaze_store`.
+    `blaze status [--json]` reports cache/store locations, sizes, counts.
+- **Publish**
+  - Not supported. `blaze publish` says so; use `npm publish`.
 
----
+## Lockfile
 
-## 🚀 Performance & Reliability
+- **`blaze-lock.json` v2** — `packages` map keyed by install path (root,
+  hoisted, and nested entries), each with `version`, `resolved` URL,
+  `integrity`, `dev`/`optional` flags, and dependency ranges.
+- **Frozen installs** — `--frozen-lockfile` installs exactly what's locked
+  and fails if the lockfile is missing or out of sync with `package.json`;
+  `--ci` adds a clean `node_modules` first.
+- **`package-lock.json` import** — an existing npm lockfile (v1/v2/v3) is
+  imported on first run instead of re-resolving.
+- **v1 lockfile upgrade** — pre-2.0 lockfiles are detected and upgraded by
+  re-resolving, never installed from blindly.
 
-- **Blazing fast installs**
-  - Parallel downloads, global cache, metadata caching, and deduplication for instant installs.
-- **Global cache/store**
-  - Stores downloaded packages in a global cache in the user's home directory, deduping across projects for maximum speed.
-- **Offline mode** (`--offline`)
-  - Installs from local cache only; no network requests. Fails if a required package or metadata is missing from the cache.
-- **Prefetch/cache warming** (`blaze prefetch`)
-  - Downloads and caches all dependencies and tarballs for offline use, without installing them.
+## Performance
 
----
+- **Hardlinked global store** (`~/.blaze_store`) — packages are extracted
+  once and hardlinked into `node_modules` by default (copy fallback
+  cross-device; `--link-strategy copy|symlink` to override). Already-stored
+  packages are not re-extracted.
+- **Tarball cache** (`~/.blaze_cache`) with SHA-512/SHA-1 integrity
+  verification before use.
+- **Metadata cache with TTL + ETag revalidation** — 1h default
+  (`BLAZE_METADATA_TTL_MS`); new releases and dist-tags show up without
+  manual cache clearing.
+- **Parallel resolution and downloads** (`--concurrency <n>`).
+- **Offline mode** (`--offline`) and **prefetch** (`blaze prefetch`) to
+  warm the cache for offline installs.
+- **Benchmarks** — `node benchmarks/benchmark.js` measures cold/warm
+  installs vs npm on a fixed dependency set. See the README benchmarks
+  section for measured numbers.
 
-## 🛡️ Security & Diagnostics
+## `.npmrc` and registries
 
-- **Audit/security checks** (`blaze audit`)
-  - Uses the npm audit API to check for vulnerabilities in your dependencies.
-- **Audit fix** (`blaze audit fix`)
-  - Attempts to automatically fix vulnerabilities by updating packages.
-- **Self-healing & diagnostics** (`blaze doctor [--fix]`)
-  - Checks for missing/corrupt node_modules, lockfile/package.json mismatches, and broken symlinks. With `--fix`, auto-repairs common issues.
-- **Robust error handling**
-  - Provides clear, actionable error messages and reporting for all commands.
+- Reads `~/.npmrc` and project `.npmrc` files (nearer files win):
+  `registry=`, per-scope `@scope:registry=`, `//host/path/:_authToken=`
+  (including `${ENV_VAR}` interpolation), `_auth`, and
+  username/`_password`. Longest matching auth prefix wins.
+- Honoured in every fetch path: resolution, tarball download, audit, info,
+  outdated, prefetch. Tokens are never logged.
+- Blaze config (concurrency, timeout, registry, linkStrategy) in
+  `~/.blaze/config.json`, per-project overrides in `.blazerc` (JSON), CLI
+  flags override both.
 
----
+## Watch mode
 
-## 🧩 Dependency Handling
+- **`blaze watch [--dry-run] [-D]`** — scans source on startup and on
+  change, extracts imports (scoped, subpath, side-effect, dynamic
+  `import()`, `export ... from`, `require`), ignores core modules,
+  relative paths, and commented-out imports, and batch-installs missing
+  packages. `--dry-run` reports without installing.
 
-- **Peer and optional dependency support**
-  - Prints clear warnings for missing/incompatible peer dependencies. Prompts to auto-install missing peers if not in offline mode.
-- **Lifecycle scripts**
-  - Full support for preinstall, install, postinstall, and other npm lifecycle scripts.
+## Dependency handling
 
----
+- **Peer dependencies** — missing/incompatible peers warn visibly;
+  `--auto-install-peers` installs missing peers.
+- **Optional/platform dependencies** — `os`/`cpu`/`libc` filtering;
+  optional install failures are tolerated.
+- **Lifecycle scripts** — preinstall/install/postinstall run with
+  `node_modules/.bin` on PATH; `--ignore-scripts` skips them.
+- **Workspaces** — array or `{packages: [...]}` form, glob patterns,
+  workspace packages linked into `node_modules`, dependencies installed
+  together; `--workspace <name>` targets a named workspace.
+- **`.bin` shims** — including Windows `.cmd`/`.ps1` shims.
+- **Proxy support** — HTTP(S) proxy env honoured via `https-proxy-agent`.
 
-## 🧑‍💻 Developer Experience
+## Security and diagnostics
 
-- **Beautiful CLI**
-  - Colored output, progress bars, and interactive upgrades for a modern experience.
-- **Interactive mode** (`blaze --interactive`)
-  - Guided, menu-driven workflow for all major commands.
-- **Modern UX**
-  - Progress bars, color, and clear output for every install or update.
+- **Audit** (`blaze audit [--json]`) — bulk advisory endpoint with
+  dependency paths. **`blaze audit fix`** bumps direct dependencies using
+  blaze itself; `--audit-fix` runs it after install.
+- **Doctor** (`blaze doctor [--fix] [--json]`) — project health checks
+  with real JSON output.
+- **Fix** (`blaze fix [--apply]`) — reports unused dependencies/issues;
+  only changes anything with `--apply`.
 
----
+## Extensibility
 
-## 🕸️ Advanced Features
+- **Project plugins** — drop `.js` files in `./plugins/` in your project;
+  hooks `onCommand`, `beforeInstall`, `afterInstall`, `beforeUpdate`,
+  `afterUpdate`, `afterUninstall` are called when defined.
+- **Interactive menu** (`blaze --interactive`, TTY only).
 
-- **Workspaces/monorepo support**
-  - Native, fast, and simple workspace management via the `workspaces` field in package.json. Resolves and installs all workspace dependencies together.
-- **Dependency graph** (`blaze graph`)
-  - Outputs a Mermaid.js diagram of your dependency tree for visualization.
-- **Plugin system**
-  - Extend and automate blaze-install with before/after hooks for all major commands. Place plugins in the `plugins/` directory.
-- **.blazerc config**
-  - Project-level config file for default CLI options (e.g., symlink, production, saveDev).
-- **.npmrc support**
-  - Reads registry and authentication settings from both project and user `.npmrc` files for publishing, installing, and auditing.
-- **Advanced flags**
-  - Supports `--audit-fix`, `--no-lockfile`, `--ci`, `--offline`, `--json`, `--symlink`, and more for advanced workflows.
+## Known limits
 
----
+- No `overrides` support yet.
+- `blaze publish` is not implemented — use `npm publish`.
+- Peer auto-install is opt-in (`--auto-install-peers`), not default.
+- No workspace `--filter` or recursive run yet.
 
-## 📚 Documentation & Help
-
-- **Comprehensive CLI help/docs** (`blaze --help`)
-  - Built-in help for all commands and options.
-- **Extensive README and website documentation**
-  - Full usage, advanced flags, migration guides, and feature comparisons.
-
----
-
-## 🧩 Extensibility: Plugin Hooks
-
-- `onCommand({ command, args, context })`: Called for every command.
-- `beforeInstall({ args, context })` / `afterInstall({ args, context })`
-- `beforeUninstall({ args, context })` / `afterUninstall({ args, context })`
-- `beforeUpdate({ args, context })` / `afterUpdate({ args, context })`
-- `beforeAudit({ context })` / `afterAudit({ context })`
-- `beforeClean({ context })` / `afterClean({ context })`
-
-These hooks allow you to extend and automate blaze-install's behavior at every major lifecycle stage.
-
----
-
-## 🏢 Workspaces/Monorepo Details
-
-- **Recognition**: blaze-install looks for a `workspaces` array in your root `package.json`.
-- **Globs**: Each entry should be a glob pattern (e.g., `"packages/*"`) pointing to directories with a `package.json`.
-- **Management**: All workspace dependencies are resolved and installed together, ensuring consistency across your monorepo.
-
----
-
-## 🛠️ Configuration Files
-
-- **.blazerc**: Set project-level defaults for CLI options.
-- **.npmrc**: Registry/auth parity with npm for installs, audits, and publishing.
-
----
-
-For more details, see the README or run `blaze --help` in your project.
-
----
-
-## 🧩 Official Example Plugins
-
-Blaze comes with a set of example plugins to showcase the power and flexibility of its plugin system. These plugins can be found in the `plugins/` directory and are ready to use or customize:
-
-- **License Checker**
-  - Warns if any installed packages have non-allowed licenses after install/update.
-  - Hooks: `afterInstall`, `afterUpdate`
-- **Notify On Install**
-  - Prints a terminal notification when an install finishes.
-  - Hook: `afterInstall`
-- **Security Audit Reporter**
-  - Prints a summary after `blaze audit` (with a placeholder for sending results to a webhook).
-  - Hook: `afterAudit`
-- **Dependency Size Reporter**
-  - Reports the largest dependencies (by size) after install/update.
-  - Hooks: `afterInstall`, `afterUpdate`
-- **Custom Script Runner**
-  - Runs custom shell scripts before/after install/uninstall, reading from a `.blazepluginrc` config file.
-  - Hooks: `beforeInstall`, `afterInstall`, `beforeUninstall`, `afterUninstall`
-- **Changelog Notifier**
-  - After updating a package, prints a placeholder for changelog/release notes (can be extended to fetch from npm or GitHub).
-  - Hook: `afterUpdate`
-- **Outdated Dependency Notifier**
-  - Warns if any dependencies are outdated after install/update (placeholder for real version check).
-  - Hooks: `afterInstall`, `afterUpdate`
-
-These plugins demonstrate how easy it is to extend Blaze for real-world needs. You can write your own plugins using the same hooks and drop them into the `plugins/` directory.
+For usage, see the README or run `blaze help`.

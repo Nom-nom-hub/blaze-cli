@@ -1,29 +1,16 @@
 {
   "name": "blaze-install",
-  "version": "1.12.14",
-  "description": "A new package manager",
+  "version": "2.0.0",
+  "description": "Fast npm alternative for Node.js: hardlinked store, real lockfile with frozen installs, .npmrc/private registries, and blaze watch auto-installs missing imports",
   "main": "lib/index.js",
   "bin": {
     "blaze": "bin/blaze-install.js"
   },
   "scripts": {
-    "test": "node test/test-blaze-features.js && node test/test-blaze-plugins.js && node test/test-blaze-specs.js && node test/test-blaze-request-options.js && node test/test-blaze-proxy.js && node test/test-blaze-github-fallback.js && node test/test-blaze-watch.js && node test/blaze-watch-test.js",
-    "preinstall": "echo preinstall script",
-    "install": "echo install script",
-    "postinstall": "echo postinstall script",
-    "preuninstall": "echo preuninstall script",
-    "uninstall": "echo uninstall script",
-    "postuninstall": "echo postuninstall script",
-    "prepublish": "echo prepublish script",
+    "test": "node test/test-blaze-v2.js && node test/test-blaze-features.js && node test/test-blaze-plugins.js && node test/test-blaze-specs.js && node test/test-blaze-request-options.js && node test/test-blaze-proxy.js && node test/test-blaze-github-fallback.js && node test/test-blaze-watch.js && node test/blaze-watch-test.js",
+    "lint": "eslint src bin test benchmarks",
+    "benchmark": "node benchmarks/benchmark.js",
     "prepare": "tsc",
-    "prepack": "echo prepack script",
-    "postpack": "echo postpack script",
-    "postpublish": "echo postpublish script",
-    "preversion": "echo preversion script",
-    "version": "echo version script",
-    "postversion": "echo postversion script",
-    "testscript": "echo testscript ran",
-    "hello": "echo Hello from pkg-a!",
     "build": "tsc"
   },
   "keywords": [
@@ -35,32 +22,38 @@
     "dependency-management",
     "lockfile",
     "workspaces",
-    "monorepo"
+    "monorepo",
+    "fast",
+    "watch",
+    "auto-install",
+    "private-registry",
+    "npmrc",
+    "hardlink"
   ],
   "author": "codeteck",
-  "license": "ISC",
+  "license": "MIT",
   "workspaces": [
     "packages/pkg-b"
   ],
   "dependencies": {
-    "axios": "latest",
+    "axios": "^1.10.0",
     "https-proxy-agent": "^5.0.1",
     "boxen": "^5.1.2",
     "chalk": "^4.1.2",
     "chokidar": "^4.0.3",
     "cli-progress": "^3.9.1",
     "dotenv": "^17.0.1",
-    "glob": "latest",
-    "ini": "latest",
-    "inquirer": "latest",
+    "glob": "^11.0.3",
+    "ini": "^5.0.0",
+    "inquirer": "^12.7.0",
     "jiti": "^2.4.2",
     "lodash": "^4.17.21",
     "open": "^10.1.2",
     "randomcolor": "^0.6.2",
-    "semver": "latest",
+    "semver": "^7.7.2",
     "string-width": "^4.2.3",
-    "tar": "latest",
-    "yallist": "latest"
+    "tar": "^7.4.3",
+    "yallist": "^5.0.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.30.1",
@@ -68,9 +61,6 @@
     "globals": "^16.3.0",
     "is-odd": "^3.0.1",
     "typescript": "^5.9.3"
-  },
-  "peerDependencies": {
-    "@types/node": ">=18"
   },
   "engines": {
     "node": ">=18.0.0"

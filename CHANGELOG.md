@@ -1,5 +1,67 @@
 # Changelog
 
+## v2.0.0 — 2026-12-29
+
+Blaze 2.0 — correct by default: real lockfile, private registries,
+hardlinked store, watch that sees scoped packages.
+
+### Breaking
+
+- **Lockfile v2:** `blaze-lock.json` now records `lockfileVersion`, resolved
+  URLs, and integrity hashes for every package (nested copies included).
+  Pre-2.0 lockfiles are detected and upgraded by re-resolving.
+- **Resolver:** version conflicts nest under the dependent that needs them
+  instead of silently reusing whichever version resolved first. Some trees
+  will gain nested copies — that is the correct tree.
+- **Link strategy:** packages are hardlinked from the global store by
+  default instead of copied (`--link-strategy copy` restores copying).
+- **`blaze publish`** no longer pretends to work: it is not supported, use
+  `npm publish`.
+- **License:** MIT, with a LICENSE file (the README always said MIT;
+  package.json previously said ISC and no LICENSE file existed).
+
+### Added
+
+- **`.npmrc` support:** default and per-scope registries, `_authToken`
+  (including `${ENV_VAR}` interpolation), `_auth`, username/`_password`,
+  honoured by resolution, downloads, audit, info, outdated, and prefetch.
+  Private registries work.
+- **Frozen installs:** `--frozen-lockfile` installs exactly what's locked
+  and fails on drift; `--ci` means frozen + clean `node_modules`.
+  `package-lock.json` (v1/v2/v3) is imported on first run.
+- **Multi-package everything:** `install a b c`, `uninstall a b`,
+  `update` that actually installs and rewrites the lockfile (also
+  `blaze upgrade`).
+- **Everyday verbs:** `exec`/`dlx`, global install (`-g`), `--omit=dev`,
+  `-S`/`-D`/`-E`, `--ignore-scripts`, script argument forwarding with
+  pre/post hooks and `node_modules/.bin` on PATH.
+- **Watch v2:** scoped packages, subpath imports, side-effect imports,
+  dynamic `import()`, and `export ... from` are all detected;
+  `blaze watch --dry-run` reports without installing.
+- **Peer/optional correctness:** peer warnings are visible,
+  `--auto-install-peers` opts into installing them; optional dependencies
+  are filtered by os/cpu/libc and their failures tolerated.
+- **Audit:** bulk advisory endpoint with dependency paths, real
+  `blaze audit fix` subcommand (fixed by blaze, not by shelling out to
+  npm), real `--json` output.
+- **Benchmarks:** `benchmarks/benchmark.js` measures cold/warm installs
+  vs npm on a fixed dependency set.
+- **Tests:** `test/test-blaze-v2.js` covers resolver conflicts, lockfile
+  integrity/frozen sync/package-lock import, `.npmrc` parsing, multi-arg
+  install, and watch import extraction. CI test steps no longer mask
+  failures with `|| true`.
+
+### Fixed
+
+- Metadata cache expires (TTL + ETag revalidation) instead of serving
+  stale versions forever.
+- Store entries are not re-extracted on every install.
+- `blaze clean --cache`/`--store` actually clear the global cache/store.
+- GitHub specs install under the package's own name
+  (`sindresorhus/slugify` → `node_modules/slugify`, like npm).
+- Own dependencies pinned (no more `"latest"`), junk lifecycle echo
+  scripts removed, npm description rewritten.
+
 ## v1.12.14
 
 - **Fix:** GitHub specs (`user/repo`, `github:user/repo`) now install over the HTTPS codeload tarball first, with SSH kept as the fallback for private repos — public GitHub dependencies no longer require SSH keys or a git binary on the machine
