@@ -88,7 +88,9 @@ function readShebang(filePath) {
     if (fd !== undefined) {
       try {
         fsSync.closeSync(fd);
-      } catch {}
+      } catch {
+        // Already closed; nothing to clean up.
+      }
     }
   }
 }
@@ -196,11 +198,15 @@ async function createShim(binDir, name, pkgDir, binRelPath) {
     const rel = path.relative(binDir, targetAbsPath);
     try {
       await fs.unlink(linkPath);
-    } catch {}
+    } catch {
+      // No existing shim to replace.
+    }
     await fs.symlink(rel, linkPath);
     try {
       await fs.chmod(targetAbsPath, 0o755);
-    } catch {}
+    } catch {
+      // Best effort: the shim still works if the target is executable.
+    }
   }
   return true;
 }

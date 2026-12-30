@@ -1,5 +1,4 @@
 const fs = require("fs/promises");
-const fsSync = require("fs");
 const path = require("path");
 const chalk = require("chalk");
 
@@ -58,16 +57,70 @@ async function initPackageJson() {
  * @returns {Object|null} - Parsed alias info or null if not an alias
  */
 function parseNpmAlias(versionRange) {
-  if (typeof versionRange === "string" && versionRange.startsWith("npm:")) {
-    const match = versionRange.match(/^npm:([^@]+)@(.+)$/);
-    if (match) {
-      return {
-        realPkg: match[1],
-        realRange: match[2]
-      };
+  if (typeof versionRange !== "string" || !versionRange.startsWith("npm:")) {
+    return null;
+  }
+  const rest = versionRange.slice("npm:".length);
+  // Scoped: npm:@scope/name[@range]; unscoped: npm:name[@range].
+  // Range may be omitted (means "latest").
+  const match = rest.match(/^(@[^/]+\/[^@]+|[^@/]+)(?:@(.+))?$/);
+  if (!match) return null;
+  return {
+    realPkg: match[1],
+    realRange: match[2] || "latest"
+  };
+}
+
+/** libc of the current runtime: "glibc" | "musl" | null (non-Linux). */
+function currentLibc() {
+  if (process.platform !== "linux") return null;
+  try {
+    const report = process.report && process.report.getReport();
+    if (report && report.header && report.header.glibcVersionRuntime) {
+      return "glibc";
+    }
+  } catch {
+    // No process report; assume musl on Linux.
+  }
+  return "musl";
+}
+
+function listMatches(list, value) {
+  if (!Array.isArray(list) || list.length === 0) return true;
+  if (value == null) return true;
+  let hasPositive = false;
+  for (const item of list) {
+    if (typeof item !== "string") continue;
+    if (item.startsWith("!")) {
+      if (item.slice(1) === value) return false;
+    } else {
+      hasPositive = true;
+      if (item === value) return true;
     }
   }
-  return null;
+  return !hasPositive;
+}
+
+/**
+ * Does a package entry's os/cpu/libc allow the current platform?
+ * Entries without those fields match everywhere. Negations ("!win32")
+ * follow npm semantics.
+ */
+function platformMatches(entry) {
+  if (!entry) return true;
+  return (
+    listMatches(entry.os, process.platform) &&
+    listMatches(entry.cpu, process.arch) &&
+    listMatches(entry.libc, currentLibc())
+  );
+}
+
+/** Return a shallow copy with keys sorted (deterministic output). */
+function sortObject(obj) {
+  if (!obj || typeof obj !== "object") return {};
+  const out = {};
+  for (const key of Object.keys(obj).sort()) out[key] = obj[key];
+  return out;
 }
 
 /**
@@ -114,5 +167,8 @@ async function resolveNpmAlias(name, versionRange, worker, resolved, aliasChain 
 module.exports = {
   initPackageJson,
   parseNpmAlias,
-  resolveNpmAlias
+  resolveNpmAlias,
+  currentLibc,
+  platformMatches,
+  sortObject
 }; 

@@ -1,4 +1,4 @@
-const { execSync, spawn } = require('child_process');
+const { spawn } = require('child_process');
 const os = require('os');
 const path = require('path');
 const fs = require('fs').promises;

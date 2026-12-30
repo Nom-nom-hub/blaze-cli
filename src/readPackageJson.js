@@ -1,6 +1,5 @@
 const fs = require("fs/promises");
 const path = require("path");
-const chalk = require("chalk");
 
 async function readPackageJson() {
   const pkgPath = path.resolve(process.cwd(), "package.json");

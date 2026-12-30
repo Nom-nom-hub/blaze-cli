@@ -14,12 +14,14 @@ async function getOutdatedDeps(pkg) {
       if (semver.validRange(version) && semver.lt(semver.minVersion(version), latest)) {
         outdated.push({ name, current: version, latest });
       }
-    } catch {}
+    } catch {
+      // Registry lookup failed; skip this dependency.
+    }
   }
   return outdated;
 }
 
-function getUnusedDeps(pkg, nodeModulesPath) {
+function getUnusedDeps(pkg) {
   const used = new Set();
   // Simple scan: look for require/import in js/ts files
   function scanDir(dir) {
@@ -43,7 +45,7 @@ function getUnusedDeps(pkg, nodeModulesPath) {
 
 function getLicenseIssues(pkg) {
   const nonAllowed = [];
-  for (const [name, version] of Object.entries(pkg.dependencies || {})) {
+  for (const name of Object.keys(pkg.dependencies || {})) {
     // For demo, just flag left-pad as a bad license
     if (name === 'left-pad') nonAllowed.push({ name, license: 'WTFPL' });
   }
