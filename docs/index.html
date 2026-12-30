@@ -3,206 +3,187 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<meta name="description" content="blaze-install v2.2.0 — a fast Node.js package manager. Correct hoisted/nested tree, lockfile v2 with frozen installs, .npmrc private registries, hardlinked store, and blaze watch: installs missing imports as you write them." />
-<meta name="theme-color" content="#F4EAD8" />
+<meta name="description" content="blaze-install v2.2.2 — a fast Node.js package manager. Correct hoisted/nested tree, lockfile v2 with frozen installs, .npmrc private registries, hardlinked store, and blaze watch: installs missing imports as you write them." />
+<meta name="theme-color" content="#0E0B13" />
 <title>blaze-install — Node package manager. Write the import. Blaze installs it.</title>
-<link rel="icon" type="image/svg+xml" href="logo.svg" />
+<link rel="icon" type="image/png" href="blaze-dark.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;600;700;800&display=swap" />
 <style>
-  /* ============ tokens ============ */
+  /* Brand pulled from the demo film + logo: near-black violet-brown,
+     blaze orange flame, amber core, white type, dark terminal panel. */
   :root{
-    --cream:#F4EAD8;        /* paper */
-    --slip:#FBF4E2;         /* timing-slip stock, a shade lighter */
-    --ink:#1C1410;
-    --blaze:#E8490F;        /* display / large type only on cream (3.27:1) */
-    --blaze-text:#B93A0A;   /* orange for body-size text on cream (4.79:1) */
-    --amber:#F2A007;        /* fills + type on ink only (8.48:1 on ink) */
-    --olive:#5C5A45;        /* secondary text on cream (5.86:1) */
-    --rule:rgba(28,20,16,.55);
-    --rule-soft:rgba(28,20,16,.22);
+    --bg:#0E0B13;
+    --panel:#17141F;
+    --panel-2:#1E1A29;
+    --ink:#F5F1EA;
+    --muted:#B8B0C4;
+    --blaze:#F26A1B;
+    --amber:#F5A623;
+    --green:#4ADE80;
+    --rule:rgba(245,241,234,.16);
     --display:"Anton","Archivo Black","Arial Narrow Bold",Impact,sans-serif;
+    --sans:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
     --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   }
   *,*::before,*::after{box-sizing:border-box}
   html{-webkit-text-size-adjust:100%}
   body{
-    margin:0;background:var(--cream);color:var(--ink);
-    font-family:var(--mono);font-size:16px;line-height:1.55;
-    /* faint ledger ruling on the paper */
-    background-image:repeating-linear-gradient(180deg,transparent 0 27px,rgba(28,20,16,.045) 27px 28px);
+    margin:0;color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6;
+    background:
+      radial-gradient(1100px 520px at 85% -10%,rgba(242,106,27,.20),transparent 60%),
+      radial-gradient(800px 420px at -10% 0%,rgba(245,166,35,.10),transparent 55%),
+      var(--bg);
   }
-  ::selection{background:var(--amber);color:var(--ink)}
-  a{color:var(--blaze-text);text-underline-offset:3px}
+  /* dot grid from the film */
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background-image:radial-gradient(circle,rgba(245,241,234,.07) 1px,transparent 1.6px);
+    background-size:26px 26px}
+  ::selection{background:var(--blaze);color:#140B06}
+  a{color:var(--amber);text-underline-offset:3px}
   a:hover{color:var(--ink)}
-  :focus-visible{outline:3px solid var(--blaze-text);outline-offset:2px}
-  .wrap{max-width:1180px;margin:0 auto;padding:0 clamp(16px,4vw,44px)}
+  :focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 clamp(16px,4vw,44px);position:relative;z-index:1}
   .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
-  /* ============ top strip ============ */
-  .strip{background:var(--ink);color:var(--cream);border-bottom:6px solid var(--amber)}
-  .strip .wrap{display:flex;flex-wrap:wrap;gap:4px 28px;justify-content:space-between;
-    padding-top:9px;padding-bottom:9px;font-size:.78rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
-  .strip b{color:var(--amber);font-weight:700}
+  /* top strip */
+  .strip{border-bottom:1px solid var(--rule);background:rgba(14,11,19,.72)}
+  .strip .wrap{display:flex;flex-wrap:wrap;gap:4px 28px;justify-content:space-between;align-items:center;
+    padding-top:10px;padding-bottom:10px;font-family:var(--mono);font-size:.78rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
+  .strip .brand{display:flex;align-items:center;gap:10px}
+  .strip img{height:26px;width:auto;display:block}
+  .pill{border:1.5px solid var(--blaze);color:var(--blaze);border-radius:999px;padding:2px 12px;letter-spacing:.08em}
+  .strip b{color:var(--amber)}
 
-  /* ============ masthead ============ */
-  .masthead{padding:clamp(28px,5vw,56px) 0 clamp(20px,3vw,36px);position:relative;overflow:hidden}
-  .mast-grid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(24px,4vw,56px);align-items:start}
-  .kicker{font-size:.8rem;font-weight:700;letter-spacing:.22em;text-transform:uppercase;margin:0 0 10px}
-  .kicker .no{color:var(--blaze-text)}
-  .mast-left{container-type:inline-size}
-  h1{font-family:var(--display);font-weight:400;text-transform:uppercase;line-height:.86;margin:0;letter-spacing:.005em;
-     font-size:clamp(3.4rem,10vw,8.5rem);font-size:19cqw;white-space:nowrap}
-  h1 .l1{display:block}
-  h1 .l2{display:block;color:var(--blaze);margin-left:.3em}
-  h1 .l2 .dash{color:var(--ink)}
-  .tagline{font-family:var(--display);text-transform:uppercase;font-size:clamp(1.35rem,3.2vw,2.1rem);
-    line-height:1.05;margin:22px 0 0;max-width:16em}
-  .tagline em{font-style:normal;color:var(--blaze-text)}
-  /* halftone corner, printed not rendered */
-  .halftone{position:absolute;top:0;right:0;width:300px;height:190px;pointer-events:none;
-    background-image:radial-gradient(circle,var(--amber) 2.2px,transparent 2.7px);
-    background-size:15px 15px;opacity:.55;
-    -webkit-mask-image:linear-gradient(225deg,#000 30%,transparent 78%);
-            mask-image:linear-gradient(225deg,#000 30%,transparent 78%)}
-  .mast-side{border-left:2px solid var(--ink);padding-left:clamp(16px,2.5vw,28px);margin-top:8px}
-  .mast-side p{margin:0 0 14px;font-size:.95rem}
-  .mast-side p b{background:var(--amber);padding:0 4px}
-  .req{font-size:.8rem;color:var(--olive);letter-spacing:.06em;text-transform:uppercase;margin:0 0 18px}
+  /* hero — asymmetric, film layout: type left, terminal right */
+  .hero{padding:clamp(36px,6vw,72px) 0 clamp(24px,4vw,44px)}
+  .hero-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,4vw,56px);align-items:start}
+  .kicker{font-family:var(--mono);font-size:.8rem;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:var(--amber);margin:0 0 14px}
+  h1{font-family:var(--sans);font-weight:800;line-height:1.02;margin:0;font-size:clamp(2.6rem,6vw,4.6rem);letter-spacing:-.02em}
+  h1 .o{color:var(--blaze);display:block}
+  .lede{color:var(--muted);font-size:1.05rem;margin:20px 0 0;max-width:34em}
+  .lede b{color:var(--ink)}
+  .req{font-family:var(--mono);font-size:.78rem;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin:18px 0 0}
 
-  /* install block — printed ticket stub */
-  .install{background:var(--ink);color:var(--cream);padding:16px 18px 14px;position:relative}
-  .install::before{content:"";position:absolute;left:0;right:0;top:-7px;height:14px;
-    background-image:radial-gradient(circle at 8px 7px,var(--cream) 4.5px,transparent 5px);
-    background-size:22px 14px;background-repeat:repeat-x}
-  .install .lbl{font-size:.72rem;font-weight:700;letter-spacing:.24em;text-transform:uppercase;color:var(--amber);margin:0 0 8px}
+  .install{background:var(--panel);border:1px solid var(--rule);border-left:4px solid var(--blaze);
+    padding:16px 18px 14px;margin-top:26px}
+  .install .lbl{font-family:var(--mono);font-size:.72rem;font-weight:700;letter-spacing:.24em;text-transform:uppercase;color:var(--amber);margin:0 0 8px}
   .install .row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
   .install code{font-family:var(--mono);font-size:clamp(.95rem,2.6vw,1.12rem);font-weight:600;white-space:nowrap}
-  .install code .p{color:var(--amber)}
+  .install code .p{color:var(--blaze)}
   .copy{margin-left:auto;font-family:var(--mono);font-size:.75rem;font-weight:700;letter-spacing:.16em;
-    text-transform:uppercase;background:var(--amber);color:var(--ink);border:2px solid var(--amber);
+    text-transform:uppercase;background:var(--blaze);color:#140B06;border:2px solid var(--blaze);
     padding:7px 14px;cursor:pointer}
-  .copy:hover{background:transparent;color:var(--amber)}
-  .install .alt{font-size:.8rem;color:#D8C9A8;margin:10px 0 0}
-  .install .alt code{font-size:.8rem;font-weight:400;white-space:normal}
+  .copy:hover{background:transparent;color:var(--blaze)}
+  .install .alt{font-size:.85rem;color:var(--muted);margin:10px 0 0}
+  .install .alt code{font-size:.85rem;font-weight:400;white-space:normal;color:var(--ink)}
 
-  /* parts strip */
-  .parts{border-top:3px solid var(--ink);border-bottom:1px solid var(--ink);
-    box-shadow:0 4px 0 -2px var(--cream),0 5px 0 -2px var(--ink);
-    padding:10px 0;font-size:.82rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;
+  /* terminal window, like the film */
+  .term{background:var(--panel);border:1px solid var(--rule);border-radius:14px;overflow:hidden;
+    box-shadow:0 30px 80px rgba(0,0,0,.55),0 0 0 1px rgba(242,106,27,.08),0 18px 60px rgba(242,106,27,.10)}
+  .term-bar{display:flex;align-items:center;gap:8px;background:var(--panel-2);
+    border-bottom:1px solid var(--rule);padding:11px 16px}
+  .dot{width:12px;height:12px;border-radius:50%}
+  .dot.r{background:var(--blaze)}.dot.y{background:var(--amber)}.dot.g{background:var(--green)}
+  .term-title{margin-left:auto;margin-right:auto;font-family:var(--mono);font-size:.82rem;color:var(--muted)}
+  .term-body{padding:20px clamp(16px,3vw,28px) 24px}
+  .run{padding:6px 0}
+  .run + .run{border-top:1px dashed var(--rule);margin-top:14px;padding-top:18px}
+  .run-tag{font-family:var(--mono);font-size:.72rem;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+  .run-tag b{color:var(--amber)}
+  pre{margin:0;font-family:var(--mono);font-size:clamp(.8rem,2.4vw,.95rem);line-height:1.7;overflow-x:auto;padding-bottom:6px;color:var(--ink)}
+  pre .cmd{font-weight:700}
+  pre .cmd::before{content:"$ ";color:var(--blaze);font-weight:700}
+  pre .watch{color:var(--amber);font-weight:600}
+  pre .ok{color:var(--green);font-weight:700}
+  pre .dim{color:var(--muted)}
+
+  /* progress segments from the film */
+  .segs{display:flex;gap:8px;margin-top:26px}
+  .segs i{height:4px;flex:1;background:rgba(245,241,234,.14);border-radius:2px}
+  .segs i.on{background:var(--blaze)}
+
+  .parts{border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);
+    padding:12px 0;font-family:var(--mono);font-size:.82rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;
     display:flex;flex-wrap:wrap;gap:6px 14px}
-  .parts span::after{content:"·";margin-left:14px;color:var(--blaze-text);font-weight:700}
+  .parts span::after{content:"·";margin-left:14px;color:var(--blaze);font-weight:700}
   .parts span:last-child::after{content:""}
 
-  /* ============ sections ============ */
-  section{padding:clamp(40px,6vw,72px) 0 0}
-  .sec-head{display:flex;align-items:baseline;gap:18px;border-bottom:3px solid var(--ink);padding-bottom:10px;margin-bottom:28px}
+  section{padding:clamp(44px,6vw,76px) 0 0}
+  .sec-head{display:flex;align-items:baseline;gap:18px;border-bottom:2px solid var(--rule);padding-bottom:12px;margin-bottom:30px}
   .sec-no{font-family:var(--display);font-size:clamp(2rem,5vw,3.2rem);line-height:1;color:var(--blaze)}
-  h2{font-family:var(--display);font-weight:400;text-transform:uppercase;
-     font-size:clamp(1.9rem,5vw,3.2rem);line-height:1;margin:0}
-  .sec-note{margin-left:auto;text-align:right;font-size:.78rem;letter-spacing:.1em;
-    text-transform:uppercase;color:var(--olive);max-width:26ch}
+  h2{font-family:var(--sans);font-weight:800;font-size:clamp(1.9rem,5vw,3rem);line-height:1.05;margin:0;letter-spacing:-.01em}
+  .sec-note{margin-left:auto;text-align:right;font-family:var(--mono);font-size:.78rem;letter-spacing:.1em;
+    text-transform:uppercase;color:var(--muted);max-width:26ch}
 
-  /* ============ timing slip (terminal) ============ */
   .slip-zone{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:clamp(24px,4vw,56px);align-items:start}
-  .slip-copy p{margin:0 0 14px;font-size:.95rem}
-  .slip-copy .big{font-family:var(--display);text-transform:uppercase;font-size:1.6rem;line-height:1.05;margin:0 0 14px}
-  .slip-copy .big em{font-style:normal;color:var(--blaze-text)}
-  .slip{background:var(--slip);border:1px solid var(--rule-soft);
-    box-shadow:10px 12px 0 rgba(28,20,16,.14);position:relative;
-    padding:26px clamp(16px,3.5vw,36px) 30px}
-  .perf{position:absolute;left:0;right:0;height:14px;pointer-events:none;
-    background-image:radial-gradient(circle at 8px 7px,var(--cream) 4.5px,transparent 5px);
-    background-size:22px 14px;background-repeat:repeat-x}
-  .perf.top{top:-7px}.perf.bot{bottom:-7px}
-  .slip-head{display:flex;flex-wrap:wrap;gap:4px 20px;justify-content:space-between;
-    border-bottom:2px solid var(--ink);padding-bottom:8px;margin-bottom:6px;
-    font-size:.75rem;font-weight:700;letter-spacing:.18em;text-transform:uppercase}
-  .slip-head .lane{color:var(--blaze-text)}
-  .run{padding:14px 0 4px}
-  .run + .run{border-top:2px dashed var(--rule)}
-  .run-tag{font-size:.72rem;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:var(--olive);margin:0 0 8px}
-  .run-tag b{color:var(--blaze-text)}
-  pre{margin:0;font-family:var(--mono);font-size:clamp(.8rem,2.4vw,.95rem);line-height:1.7;overflow-x:auto;padding-bottom:6px}
-  pre .cmd{font-weight:700}
-  pre .cmd::before{content:"$ ";color:var(--blaze-text);font-weight:700}
-  pre .watch{color:var(--blaze-text);font-weight:600}
-  pre .ok{font-weight:700}
-  pre .dim{color:var(--olive)}
-  .slip-foot{border-top:2px solid var(--ink);margin-top:14px;padding-top:8px;
-    display:flex;flex-wrap:wrap;gap:4px 20px;justify-content:space-between;
-    font-size:.75rem;letter-spacing:.14em;text-transform:uppercase;color:var(--olive)}
+  .slip-copy p{margin:0 0 14px;color:var(--muted)}
+  .slip-copy p strong{color:var(--ink)}
+  .slip-copy .big{font-family:var(--sans);font-weight:800;font-size:1.7rem;line-height:1.15;margin:0 0 16px;color:var(--ink)}
+  .slip-copy .big em{font-style:normal;color:var(--blaze)}
 
-  /* ============ benchmark ============ */
+  /* benchmark */
   table{border-collapse:collapse;width:100%}
-  .times th,.times td{text-align:left;vertical-align:bottom;padding:14px 12px 12px 0;border-bottom:1px solid var(--rule-soft)}
-  .times thead th{font-size:.78rem;font-weight:700;letter-spacing:.2em;text-transform:uppercase;
-    border-bottom:3px solid var(--ink);padding-bottom:8px}
-  .times thead th.blaze-h{color:var(--blaze-text)}
+  .times th,.times td{text-align:left;vertical-align:bottom;padding:16px 12px 14px 0;border-bottom:1px solid var(--rule)}
+  .times thead th{font-family:var(--mono);font-size:.78rem;font-weight:700;letter-spacing:.2em;text-transform:uppercase;
+    border-bottom:2px solid var(--ink);padding-bottom:8px}
+  .times thead th.blaze-h{color:var(--blaze)}
   .times .cond{font-family:var(--display);text-transform:uppercase;font-size:clamp(1.3rem,3.4vw,2rem);line-height:1;white-space:nowrap}
   .times .cond small{display:block;font-family:var(--mono);font-size:.72rem;letter-spacing:.14em;
-    color:var(--olive);text-transform:uppercase;margin-top:6px;font-weight:600}
+    color:var(--muted);text-transform:uppercase;margin-top:6px;font-weight:600}
   .num{font-family:var(--display);line-height:.9;font-size:clamp(3rem,9vw,6.2rem)}
   .num .unit{font-size:.32em;letter-spacing:.04em}
   td.blaze-n .num{color:var(--blaze)}
-  td.npm-n .num{color:var(--olive)}
-  .bar{height:10px;margin-top:10px;background:var(--ink);max-width:340px}
-  td.blaze-n .bar{background:var(--blaze)}
-  td.npm-n .bar{background:var(--olive)}
-  .stamp{display:inline-block;font-family:var(--display);text-transform:uppercase;
-    border:3px solid var(--blaze-text);color:var(--blaze-text);padding:4px 12px 2px;
-    font-size:clamp(1.1rem,3vw,1.7rem);line-height:1.1;transform:rotate(-3deg);white-space:nowrap}
-  .stamp small{display:block;font-family:var(--mono);font-size:.62rem;font-weight:700;letter-spacing:.18em}
-  .footnote{font-size:.8rem;color:var(--olive);margin:16px 0 0;max-width:72ch}
+  td.npm-n .num{color:var(--muted)}
+  .bar{height:8px;margin-top:12px;background:rgba(245,241,234,.25);max-width:340px;border-radius:4px}
+  td.blaze-n .bar{background:linear-gradient(90deg,var(--blaze),var(--amber))}
+  .stamp{display:inline-block;font-family:var(--mono);font-weight:700;border:1.5px solid var(--blaze);
+    color:var(--blaze);border-radius:999px;padding:6px 16px;font-size:1rem;white-space:nowrap}
+  .stamp small{display:block;font-size:.62rem;letter-spacing:.18em;text-transform:uppercase;color:var(--amber)}
+  .footnote{font-size:.85rem;color:var(--muted);margin:16px 0 0;max-width:72ch}
   .footnote b{color:var(--ink)}
 
-  /* ============ spec sheet ============ */
+  /* spec sheet */
   .spec-wrap{display:grid;grid-template-columns:1fr 1fr;gap:0 clamp(32px,5vw,64px)}
-  .spec th,.spec td{border-bottom:1px solid var(--rule-soft);padding:14px 0;vertical-align:top;text-align:left}
-  .spec th{font-family:var(--display);font-weight:400;text-transform:uppercase;
-    font-size:1.15rem;line-height:1.1;padding-right:20px;width:38%}
+  .spec th,.spec td{border-bottom:1px solid var(--rule);padding:16px 0;vertical-align:top;text-align:left}
+  .spec th{font-family:var(--sans);font-weight:800;font-size:1.1rem;line-height:1.15;padding-right:20px;width:38%}
   .spec th .n{display:block;font-family:var(--mono);font-size:.7rem;font-weight:700;
-    letter-spacing:.2em;color:var(--blaze-text);margin-bottom:4px}
-  .spec td{font-size:.9rem}
-  .spec code{font-weight:600;background:rgba(242,160,7,.28);padding:0 4px;overflow-wrap:anywhere}
+    letter-spacing:.2em;color:var(--blaze);margin-bottom:5px}
+  .spec td{font-size:.92rem;color:var(--muted)}
+  .spec code{font-family:var(--mono);font-weight:600;color:var(--amber);
+    background:rgba(245,166,35,.12);padding:0 5px;overflow-wrap:anywhere}
 
-  /* ============ film ============ */
+  /* film */
   .film-grid{display:grid;grid-template-columns:minmax(0,8fr) minmax(0,4fr);gap:clamp(24px,4vw,56px);align-items:start}
   figure{margin:0}
-  .frame{border:3px solid var(--ink);box-shadow:10px 12px 0 rgba(28,20,16,.14);background:var(--ink)}
+  .frame{border:1px solid var(--rule);border-radius:14px;overflow:hidden;background:#000;
+    box-shadow:0 30px 80px rgba(0,0,0,.55),0 18px 60px rgba(242,106,27,.10)}
   video{display:block;width:100%;height:auto;aspect-ratio:16/9}
-  figcaption{font-size:.78rem;letter-spacing:.1em;text-transform:uppercase;color:var(--olive);margin-top:12px}
-  .film-copy p{margin:0 0 14px;font-size:.95rem}
-  .film-copy ul{margin:0;padding:0;list-style:none;font-size:.9rem}
-  .film-copy li{border-bottom:1px solid var(--rule-soft);padding:9px 0}
-  .film-copy li b{color:var(--blaze-text)}
+  figcaption{font-family:var(--mono);font-size:.78rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-top:12px}
+  .film-copy p{margin:0 0 14px;color:var(--muted)}
+  .film-copy ul{margin:0;padding:0;list-style:none;font-size:.95rem}
+  .film-copy li{border-bottom:1px solid var(--rule);padding:10px 0;color:var(--muted)}
+  .film-copy li b{color:var(--blaze)}
 
-  /* ============ footer ============ */
-  footer{background:var(--ink);color:var(--cream);margin-top:clamp(48px,7vw,84px);
-    border-top:6px solid var(--amber);padding:clamp(36px,5vw,56px) 0 34px;position:relative}
-  footer::before{content:"";position:absolute;left:0;right:0;top:-13px;height:14px;
-    background-image:radial-gradient(circle at 8px 7px,var(--cream) 4.5px,transparent 5px);
-    background-size:22px 14px;background-repeat:repeat-x}
-  .foot-big{font-family:var(--display);text-transform:uppercase;line-height:.9;
-    font-size:clamp(2.6rem,8vw,5.6rem);margin:0 0 8px}
+  footer{margin-top:clamp(56px,7vw,92px);border-top:1px solid var(--rule);
+    background:linear-gradient(180deg,transparent,rgba(242,106,27,.07));
+    padding:clamp(40px,5vw,60px) 0 36px;position:relative;z-index:1}
+  .foot-logo{height:64px;width:auto;display:block;margin-bottom:22px}
+  .foot-big{font-family:var(--sans);font-weight:800;line-height:1.02;
+    font-size:clamp(2.4rem,7vw,4.6rem);margin:0 0 10px;letter-spacing:-.02em}
   .foot-big .o{color:var(--blaze)}
-  .foot-cmd{font-size:clamp(.95rem,2.6vw,1.15rem);font-weight:600;margin:0 0 30px}
-  .foot-cmd .p{color:var(--amber)}
-  .foot-links{display:flex;flex-wrap:wrap;gap:10px 34px;border-top:1px solid rgba(244,234,216,.35);
-    padding-top:20px;font-size:.85rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase}
-  footer a{color:var(--amber)}
-  footer a:hover{color:var(--cream)}
-  .foot-meta{margin:18px 0 0;font-size:.78rem;color:#C9B992;letter-spacing:.08em;text-transform:uppercase}
+  .foot-cmd{font-family:var(--mono);font-size:clamp(.95rem,2.6vw,1.15rem);font-weight:600;margin:0 0 32px}
+  .foot-cmd .p{color:var(--blaze)}
+  .foot-links{display:flex;flex-wrap:wrap;gap:10px 34px;border-top:1px solid var(--rule);
+    padding-top:20px;font-family:var(--mono);font-size:.85rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase}
+  .foot-meta{margin:18px 0 0;font-family:var(--mono);font-size:.78rem;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
 
   @media (max-width:860px){
-    .mast-grid,.slip-zone,.film-grid{grid-template-columns:1fr}
+    .hero-grid,.slip-zone,.film-grid{grid-template-columns:1fr}
     .spec-wrap{grid-template-columns:1fr}
-    .mast-side{border-left:none;border-top:2px solid var(--ink);padding:20px 0 0}
-    .halftone{width:170px;height:120px}
     .sec-note{display:none}
     .times .cond{white-space:normal}
-    .stamp{transform:rotate(-2deg)}
   }
   @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -211,71 +192,40 @@
 
 <div class="strip">
   <div class="wrap">
-    <span>blaze-install <b>·</b> Node Package Manager</span>
-    <span>Version <b>2.2.0</b> <b>·</b> Node.js ≥ 18 <b>·</b> MIT</span>
+    <span class="brand"><img src="blaze-logo.png" alt="blaze install" /> <span>Node Package Manager</span></span>
+    <span><span class="pill">v2.2.2</span> &nbsp;Node.js ≥ 18 <b>·</b> MIT</span>
   </div>
 </div>
 
-<header class="masthead">
-  <div class="halftone" aria-hidden="true"></div>
-  <div class="wrap mast-grid">
-    <div class="mast-left">
-      <p class="kicker">Official entry <span class="no">No. 2.2.0</span> — npm-compatible</p>
-      <h1><span class="l1">Blaze</span><span class="l2"><span class="dash">–</span>install</span></h1>
-      <p class="tagline">Write the import. <em>Blaze installs it.</em></p>
-    </div>
-    <div class="mast-side">
-      <p>A fast package manager for Node.js. Blaze builds the same
+<header class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <p class="kicker">npm-compatible · v2.2.2</p>
+      <h1>Write the import. <span class="o">Blaze installs it.</span></h1>
+      <p class="lede">A fast package manager for Node.js. Blaze builds the same
       <b>node_modules</b> tree npm does — hoisted where it can, nested where
       versions conflict — from a hardlinked global store, with a real lockfile
       and private-registry support.</p>
-      <p>And one thing npm doesn't do: <b>blaze watch</b> installs missing
-      imports as you write them.</p>
-      <p class="req">Requires Node.js ≥ 18 · Works with your package.json</p>
+      <p class="lede">And one thing npm doesn't do: <b>blaze watch</b> installs
+      missing imports as you write them.</p>
       <div class="install">
-        <p class="lbl">Get to the line</p>
+        <p class="lbl">Install</p>
         <div class="row">
-          <code id="install-cmd"><span class="p">$</span> npm install -g blaze-install</code>
+          <code><span class="p">$</span> npm install -g blaze-install</code>
           <button class="copy" type="button" data-copy="npm install -g blaze-install" aria-live="polite">Copy</button>
         </div>
         <p class="alt">No install? <code>npx blaze-install install</code> — provides the <code>blaze</code> command either way.</p>
       </div>
+      <p class="req">Requires Node.js ≥ 18 · Works with your package.json</p>
+      <div class="segs" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div>
     </div>
-  </div>
-</header>
 
-<div class="wrap">
-  <nav class="parts" aria-label="Feature summary">
-    <span>Watch mode</span><span>Lockfile v2</span><span>Hardlinked store</span>
-    <span>.npmrc registries</span><span>Exec / dlx</span><span>Audit fix</span><span>Overrides</span><span>Workspace filter</span><span>Pack / publish</span>
-  </nav>
-</div>
-
-<main class="wrap">
-
-  <!-- 01 · the slip -->
-  <section aria-labelledby="h-slip">
-    <div class="sec-head">
-      <span class="sec-no" aria-hidden="true">01</span>
-      <h2 id="h-slip">The slip</h2>
-      <p class="sec-note">Real commands.<br />Real output.</p>
-    </div>
-    <div class="slip-zone">
-      <div class="slip-copy">
-        <p class="big">No <em>npm install.</em><br />No stopping.</p>
-        <p>Run <strong>blaze watch</strong> next to your editor. Type an import
-        for a package you don't have yet — blaze sees it, installs it, and
-        writes it into your dependencies while you keep typing.</p>
-        <p>Scoped packages, subpath imports like <strong>lodash/fp</strong>,
-        side-effect imports, dynamic <strong>import()</strong>, and
-        <strong>export … from</strong> all count. <strong>--dry-run</strong>
-        reports without installing.</p>
+    <div class="term" role="img" aria-label="Terminal session: blaze watch detects a new dayjs import and installs it; blaze install lodash dayjs uuid adds all three; blaze install --frozen-lockfile reinstalls the exact tree from blaze-lock.json.">
+      <div class="term-bar" aria-hidden="true">
+        <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+        <span class="term-title">demo-app — blaze watch</span>
       </div>
-
-      <div class="slip" role="img" aria-label="Terminal session: blaze watch detects a new dayjs import and installs it; blaze install lodash dayjs uuid adds all three; blaze install --frozen-lockfile reinstalls the exact tree from blaze-lock.json.">
-        <div class="perf top" aria-hidden="true"></div>
-        <div class="slip-head"><span>Official time slip</span><span class="lane">Lane 1 — blaze</span></div>
-
+      <div class="term-body">
         <div class="run">
           <p class="run-tag">Run 1 — <b>watch</b></p>
 <pre><span class="cmd">blaze watch</span>
@@ -290,7 +240,6 @@ Added dayjs@^1.11.23 to dependencies.
 <span class="ok">✔ Installed 1 package(s).</span>
 <span class="watch">[blaze-watch]</span> Installed: dayjs</pre>
         </div>
-
         <div class="run">
           <p class="run-tag">Run 2 — <b>multi-package install</b></p>
 <pre><span class="cmd">blaze install lodash dayjs uuid</span>
@@ -299,28 +248,58 @@ Added dayjs@^1.11.23 to dependencies.
 Added uuid@^14.0.3 to dependencies.
 <span class="ok">✔ Installed 3 package(s).</span></pre>
         </div>
-
         <div class="run">
           <p class="run-tag">Run 3 — <b>frozen lockfile</b></p>
 <pre><span class="cmd">rm -rf node_modules</span>
 <span class="cmd">blaze install --frozen-lockfile</span>
 <span class="ok">✔ Installed 3 package(s) from blaze-lock.json.</span></pre>
         </div>
-
-        <div class="slip-foot"><span>blaze-install v2.2.0</span><span>Tear here — keep the fast half</span></div>
-        <div class="perf bot" aria-hidden="true"></div>
       </div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="parts" aria-label="Feature summary">
+    <span>Watch mode</span><span>Lockfile v2</span><span>Hardlinked store</span>
+    <span>.npmrc registries</span><span>Exec / dlx</span><span>Audit fix</span><span>Overrides</span><span>Workspace filter</span><span>Pack / publish</span>
+  </nav>
+</div>
+
+<main class="wrap">
+
+  <section aria-labelledby="h-watch">
+    <div class="sec-head">
+      <span class="sec-no" aria-hidden="true">01</span>
+      <h2 id="h-watch">Watch mode</h2>
+      <p class="sec-note">Real commands.<br />Real output.</p>
+    </div>
+    <div class="slip-zone">
+      <div class="slip-copy">
+        <p class="big">No <em>npm install.</em><br />No stopping.</p>
+        <p>Run <strong>blaze watch</strong> next to your editor. Type an import
+        for a package you don't have yet — blaze sees it, installs it, and
+        writes it into your dependencies while you keep typing.</p>
+        <p>Scoped packages, subpath imports like <strong>lodash/fp</strong>,
+        side-effect imports, dynamic <strong>import()</strong>, and
+        <strong>export … from</strong> all count. <strong>--dry-run</strong>
+        reports without installing.</p>
+      </div>
+      <figure>
+        <div class="frame">
+          <img src="blaze-demo.gif" alt="Blaze demo: watch installs a new import, three packages install in one command, frozen lockfile restores the tree, exec runs a bin." style="display:block;width:100%;height:auto" loading="lazy" />
+        </div>
+        <figcaption>Fig. 1 — the demo, as it runs. Full film below.</figcaption>
+      </figure>
     </div>
   </section>
 
-  <!-- 02 · the times -->
   <section aria-labelledby="h-times">
     <div class="sec-head">
       <span class="sec-no" aria-hidden="true">02</span>
       <h2 id="h-times">The times</h2>
       <p class="sec-note">Measured, not<br />marketed.</p>
     </div>
-
     <table class="times">
       <caption class="sr-only">Install benchmark, blaze versus npm, cold and warm cache. Lower is faster.</caption>
       <thead>
@@ -346,14 +325,12 @@ Added uuid@^14.0.3 to dependencies.
     blaze vs npm. Your numbers will move with your hardware and registry; the method won't.</p>
   </section>
 
-  <!-- 03 · spec sheet -->
   <section aria-labelledby="h-spec">
     <div class="sec-head">
       <span class="sec-no" aria-hidden="true">03</span>
       <h2 id="h-spec">Spec sheet</h2>
       <p class="sec-note">What v2<br />actually does.</p>
     </div>
-
     <div class="spec-wrap">
       <table class="spec">
         <caption class="sr-only">Blaze v2 features, part one</caption>
@@ -388,7 +365,6 @@ Added uuid@^14.0.3 to dependencies.
           </tr>
         </tbody>
       </table>
-
       <table class="spec">
         <caption class="sr-only">Blaze v2 features, part two</caption>
         <tbody>
@@ -443,7 +419,6 @@ Added uuid@^14.0.3 to dependencies.
     </div>
   </section>
 
-  <!-- 04 · the film -->
   <section aria-labelledby="h-film">
     <div class="sec-head">
       <span class="sec-no" aria-hidden="true">04</span>
@@ -459,10 +434,10 @@ Added uuid@^14.0.3 to dependencies.
             <a href="blaze-v2-demo.mp4">Download the demo (MP4)</a> instead.
           </video>
         </div>
-        <figcaption>Fig. 1 — blaze v2 demo: watch, multi-package install, frozen lockfile, exec.</figcaption>
+        <figcaption>Fig. 2 — blaze v2 demo: watch, multi-package install, frozen lockfile, exec.</figcaption>
       </figure>
       <div class="film-copy">
-        <p>Everything on the slip above, moving:</p>
+        <p>Everything above, moving:</p>
         <ul>
           <li><b>Watch</b> — write the import, it's installed.</li>
           <li><b>Three packages</b> — one command, resolved in parallel.</li>
@@ -477,14 +452,15 @@ Added uuid@^14.0.3 to dependencies.
 
 <footer>
   <div class="wrap">
-    <p class="foot-big">See you at <span class="o">the line.</span></p>
+    <img class="foot-logo" src="blaze-logo.png" alt="blaze install" />
+    <p class="foot-big">Three packages.<br /><span class="o">One command.</span></p>
     <p class="foot-cmd"><span class="p">$</span> npm install -g blaze-install</p>
     <nav class="foot-links" aria-label="Project links">
       <a href="https://github.com/Nom-nom-hub/blaze-cli">GitHub — Nom-nom-hub/blaze-cli</a>
       <a href="https://www.npmjs.com/package/blaze-install">npm — blaze-install</a>
       <a href="https://github.com/Nom-nom-hub/blaze-cli/issues">Issues</a>
     </nav>
-    <p class="foot-meta">blaze-install v2.2.0 · MIT license · Node.js ≥ 18 · Printed on cream</p>
+    <p class="foot-meta">blaze-install v2.2.2 · MIT license · Node.js ≥ 18</p>
   </div>
 </footer>
 
