@@ -25,6 +25,10 @@ imports as you write them.**
 
 Requires Node.js >= 18.
 
+<p align="center">
+  <a href="https://nom-nom-hub.github.io/blaze-cli/"><img src="https://raw.githubusercontent.com/Nom-nom-hub/blaze-cli/main/docs/blaze-demo.gif" alt="blaze demo: blaze watch installs missing imports as you write them, multi-package install, run and exec" width="960"/></a>
+</p>
+
 ## Install
 
 ```sh

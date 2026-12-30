@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.2.2 — 2026-12-29
+
+- Demo GIF in README (watch auto-install, multi-package install, run/exec), served from docs/ so it renders on GitHub and npm.
+
 ## v2.2.1 — 2026-12-29
 
 ### Fixed
