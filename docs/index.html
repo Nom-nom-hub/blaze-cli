@@ -44,7 +44,12 @@
   a{color:var(--amber);text-underline-offset:3px}
   a:hover{color:var(--ink)}
   :focus-visible{outline:3px solid var(--amber);outline-offset:2px}
-  .wrap{max-width:1180px;margin:0 auto;padding:0 clamp(16px,4vw,44px);position:relative;z-index:1}
+  .wrap{max-width:1440px;margin:0 auto;padding:0 clamp(20px,4.5vw,72px);position:relative;z-index:1}
+  .bleed{position:relative;z-index:1}
+  .band{background:linear-gradient(180deg,rgba(245,166,35,.05),rgba(242,106,27,.04));border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);margin-top:clamp(44px,6vw,76px);padding-bottom:clamp(44px,6vw,76px)}
+  .band section{padding-top:clamp(44px,6vw,76px)}
+  .offset-l{margin-left:clamp(0px,6vw,120px)}
+  .offset-r{margin-right:clamp(0px,6vw,120px)}
   .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
   /* top strip */
@@ -57,10 +62,11 @@
   .strip b{color:var(--amber)}
 
   /* hero — asymmetric, film layout: type left, terminal right */
-  .hero{padding:clamp(36px,6vw,72px) 0 clamp(24px,4vw,44px)}
-  .hero-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,4vw,56px);align-items:start}
+  .hero{padding:clamp(48px,7vw,96px) 0 clamp(32px,5vw,64px);overflow:hidden}
+  .hero-grid{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:clamp(36px,5vw,88px);align-items:start}
+  @media(min-width:1100px){.hero .term{margin-right:calc(-1 * clamp(20px,4.5vw,72px));border-radius:14px 0 0 14px}}
   .kicker{font-family:var(--mono);font-size:.8rem;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:var(--amber);margin:0 0 14px}
-  h1{font-family:var(--sans);font-weight:800;line-height:1.02;margin:0;font-size:clamp(2.6rem,6vw,4.6rem);letter-spacing:-.02em}
+  h1{font-family:var(--sans);font-weight:800;line-height:.98;margin:0;font-size:clamp(3rem,6.5vw,6.4rem);letter-spacing:-.03em}
   h1 .o{color:var(--blaze);display:block}
   .lede{color:var(--muted);font-size:1.05rem;margin:20px 0 0;max-width:34em}
   .lede b{color:var(--ink)}
@@ -112,12 +118,12 @@
 
   section{padding:clamp(44px,6vw,76px) 0 0}
   .sec-head{display:flex;align-items:baseline;gap:18px;border-bottom:2px solid var(--rule);padding-bottom:12px;margin-bottom:30px}
-  .sec-no{font-family:var(--display);font-size:clamp(2rem,5vw,3.2rem);line-height:1;color:var(--blaze)}
-  h2{font-family:var(--sans);font-weight:800;font-size:clamp(1.9rem,5vw,3rem);line-height:1.05;margin:0;letter-spacing:-.01em}
+  .sec-no{font-family:var(--display);font-size:clamp(3rem,7vw,6rem);line-height:.85;color:var(--blaze)}
+  h2{font-family:var(--sans);font-weight:800;font-size:clamp(2.4rem,6vw,4.8rem);line-height:.98;margin:0;letter-spacing:-.03em;text-transform:uppercase}
   .sec-note{margin-left:auto;text-align:right;font-family:var(--mono);font-size:.78rem;letter-spacing:.1em;
     text-transform:uppercase;color:var(--muted);max-width:26ch}
 
-  .slip-zone{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:clamp(24px,4vw,56px);align-items:start}
+  .slip-zone{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,9fr);gap:clamp(36px,6vw,110px);align-items:start}
   .slip-copy p{margin:0 0 14px;color:var(--muted)}
   .slip-copy p strong{color:var(--ink)}
   .slip-copy .big{font-family:var(--sans);font-weight:800;font-size:1.7rem;line-height:1.15;margin:0 0 16px;color:var(--ink)}
@@ -132,7 +138,7 @@
   .times .cond{font-family:var(--display);text-transform:uppercase;font-size:clamp(1.3rem,3.4vw,2rem);line-height:1;white-space:nowrap}
   .times .cond small{display:block;font-family:var(--mono);font-size:.72rem;letter-spacing:.14em;
     color:var(--muted);text-transform:uppercase;margin-top:6px;font-weight:600}
-  .num{font-family:var(--display);line-height:.9;font-size:clamp(3rem,9vw,6.2rem)}
+  .num{font-family:var(--display);line-height:.85;font-size:clamp(4rem,11vw,9.5rem)}
   .num .unit{font-size:.32em;letter-spacing:.04em}
   td.blaze-n .num{color:var(--blaze)}
   td.npm-n .num{color:var(--muted)}
@@ -145,7 +151,7 @@
   .footnote b{color:var(--ink)}
 
   /* spec sheet */
-  .spec-wrap{display:grid;grid-template-columns:1fr 1fr;gap:0 clamp(32px,5vw,64px)}
+  .spec-wrap{display:grid;grid-template-columns:1fr 1fr;gap:0 clamp(48px,6vw,110px)}
   .spec th,.spec td{border-bottom:1px solid var(--rule);padding:16px 0;vertical-align:top;text-align:left}
   .spec th{font-family:var(--sans);font-weight:800;font-size:1.1rem;line-height:1.15;padding-right:20px;width:38%}
   .spec th .n{display:block;font-family:var(--mono);font-size:.7rem;font-weight:700;
@@ -155,7 +161,7 @@
     background:rgba(245,166,35,.12);padding:0 5px;overflow-wrap:anywhere}
 
   /* film */
-  .film-grid{display:grid;grid-template-columns:minmax(0,8fr) minmax(0,4fr);gap:clamp(24px,4vw,56px);align-items:start}
+  .film-grid{display:grid;grid-template-columns:minmax(0,9fr) minmax(0,3fr);gap:clamp(36px,6vw,110px);align-items:start}
   figure{margin:0}
   .frame{border:1px solid var(--rule);border-radius:14px;overflow:hidden;background:#000;
     box-shadow:0 30px 80px rgba(0,0,0,.55),0 18px 60px rgba(242,106,27,.10)}
@@ -170,8 +176,8 @@
     background:linear-gradient(180deg,transparent,rgba(242,106,27,.07));
     padding:clamp(40px,5vw,60px) 0 36px;position:relative;z-index:1}
   .foot-logo{height:64px;width:auto;display:block;margin-bottom:22px}
-  .foot-big{font-family:var(--sans);font-weight:800;line-height:1.02;
-    font-size:clamp(2.4rem,7vw,4.6rem);margin:0 0 10px;letter-spacing:-.02em}
+  .foot-big{font-family:var(--sans);font-weight:800;line-height:.98;
+    font-size:clamp(3rem,8vw,7rem);margin:0 0 10px;letter-spacing:-.03em}
   .foot-big .o{color:var(--blaze)}
   .foot-cmd{font-family:var(--mono);font-size:clamp(.95rem,2.6vw,1.15rem);font-weight:600;margin:0 0 32px}
   .foot-cmd .p{color:var(--blaze)}
@@ -266,9 +272,9 @@ Added uuid@^14.0.3 to dependencies.
   </nav>
 </div>
 
-<main class="wrap">
+<main>
 
-  <section aria-labelledby="h-watch">
+  <section class="wrap" aria-labelledby="h-watch">
     <div class="sec-head">
       <span class="sec-no" aria-hidden="true">01</span>
       <h2 id="h-watch">Watch mode</h2>
@@ -294,7 +300,7 @@ Added uuid@^14.0.3 to dependencies.
     </div>
   </section>
 
-  <section aria-labelledby="h-times">
+  <div class="band bleed"><section class="wrap" aria-labelledby="h-times">
     <div class="sec-head">
       <span class="sec-no" aria-hidden="true">02</span>
       <h2 id="h-times">The times</h2>
@@ -323,9 +329,9 @@ Added uuid@^14.0.3 to dependencies.
     <p class="footnote"><b>How it was timed:</b> 2026-12-29, Node v24.22.1, median of 3 runs,
     fixed package set — chalk, debug, is-odd, lodash, ms, semver — same machine, same network,
     blaze vs npm. Your numbers will move with your hardware and registry; the method won't.</p>
-  </section>
+  </section></div>
 
-  <section aria-labelledby="h-spec">
+  <section class="wrap" aria-labelledby="h-spec">
     <div class="sec-head">
       <span class="sec-no" aria-hidden="true">03</span>
       <h2 id="h-spec">Spec sheet</h2>
@@ -419,7 +425,7 @@ Added uuid@^14.0.3 to dependencies.
     </div>
   </section>
 
-  <section aria-labelledby="h-film">
+  <section class="wrap" aria-labelledby="h-film">
     <div class="sec-head">
       <span class="sec-no" aria-hidden="true">04</span>
       <h2 id="h-film">The film</h2>
