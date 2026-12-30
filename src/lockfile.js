@@ -29,6 +29,7 @@ const fs = require("fs");
 const path = require("path");
 const semver = require("semver");
 const { sortObject } = require("./utils");
+const { compileOverrides, overrideFor } = require("./overrides");
 
 const LOCKFILE_VERSION = 2;
 const LOCKFILE_NAME = "blaze-lock.json";
@@ -72,6 +73,8 @@ function buildLockfile(resolution, rootPkg = {}) {
       rootPkg.devDependencies || rootEntry.devDependencies || {},
     ),
   };
+  const overrides = rootPkg.overrides || rootEntry.overrides;
+  if (overrides) merged[""].overrides = overrides;
   return {
     name,
     version,
@@ -186,6 +189,15 @@ function verifyLockfileSync(lock, pkgJson = {}) {
   if (!depsEqual(root.devDependencies, pkgJson.devDependencies)) {
     problems.push("devDependencies out of sync with package.json");
   }
+  if (JSON.stringify(root.overrides || null) !== JSON.stringify(pkgJson.overrides || null)) {
+    problems.push("overrides out of sync with package.json");
+  }
+  let overrideRules = [];
+  try {
+    overrideRules = compileOverrides(pkgJson.overrides, pkgJson);
+  } catch (err) {
+    problems.push(`invalid overrides: ${err.message}`);
+  }
 
   // Direct production dependencies must be placed at the root slot.
   // (Dev dependencies are range-checked above; a lockfile built with
@@ -220,10 +232,23 @@ function verifyLockfileSync(lock, pkgJson = {}) {
         }
         continue;
       }
+      let effectiveRange = range;
+      if (overrideRules.length) {
+        const chain = slotsFor(pkgPath, depName)
+          .slice(1)
+          .map((slot) => slot.slice(0, slot.length - `/node_modules/${depName}`.length))
+          .map((container) => packages[container])
+          .filter(Boolean)
+          .map((e) => ({ name: e.name, version: e.version }));
+        if (chain.length) {
+          const ov = overrideFor(overrideRules, depName, range, chain);
+          if (ov !== null) effectiveRange = ov;
+        }
+      }
       if (
-        semver.validRange(range) &&
+        semver.validRange(effectiveRange) &&
         semver.valid(found.version) &&
-        !semver.satisfies(found.version, range)
+        !semver.satisfies(found.version, effectiveRange)
       ) {
         problems.push(
           `${pkgPath}: dependency "${depName}@${range}" resolved to incompatible ${found.version}`,
@@ -308,6 +333,7 @@ function importPackageLock(cwd = process.cwd()) {
       devDependencies: sortObject(
         rootPkg.devDependencies || rootEntry.devDependencies || {},
       ),
+      ...(rootPkg.overrides ? { overrides: rootPkg.overrides } : {}),
     };
   } else if (parsed.dependencies && typeof parsed.dependencies === "object") {
     // lockfileVersion 1: nested dependencies tree
@@ -326,6 +352,7 @@ function importPackageLock(cwd = process.cwd()) {
       version: rootPkg.version || parsed.version || "",
       dependencies: sortObject(rootPkg.dependencies || {}),
       devDependencies: sortObject(rootPkg.devDependencies || {}),
+      ...(rootPkg.overrides ? { overrides: rootPkg.overrides } : {}),
     };
   } else {
     return null;

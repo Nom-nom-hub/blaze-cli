@@ -30,6 +30,7 @@ const { fetchPackageMeta } = require("./registry");
 const { loadNpmrc } = require("./npmrc");
 const { parseNpmAlias, platformMatches, sortObject } = require("./utils");
 const { createLimiter, resolveConcurrency } = require("./network");
+const { compileOverrides, overrideFor, directOverrideConflict } = require("./overrides");
 
 function isGithubOrTarballSpec(spec) {
   if (typeof spec !== "string") return false;
@@ -122,6 +123,23 @@ async function resolveDependencies(deps = {}, options = {}) {
     }
   }
 
+  // npm-compatible overrides: explicit option wins, else package.json.
+  let overridesObj = options.overrides;
+  let rootPkgForOverrides = options.rootPkg || null;
+  if (overridesObj === undefined || !rootPkgForOverrides) {
+    try {
+      const pkg = JSON.parse(fs.readFileSync(path.join(cwd, "package.json"), "utf8"));
+      if (overridesObj === undefined) overridesObj = pkg.overrides;
+      if (!rootPkgForOverrides) rootPkgForOverrides = pkg;
+    } catch { /* no manifest: no overrides */ }
+  }
+  if (!rootPkgForOverrides) {
+    rootPkgForOverrides = { dependencies: deps || {}, devDependencies: devDeps };
+  }
+  const overrideRules = compileOverrides(overridesObj, rootPkgForOverrides);
+  const conflict = directOverrideConflict(overrideRules, rootPkgForOverrides);
+  if (conflict) throw new Error(conflict);
+
   const placed = new Map(); // path -> entry
   const edges = []; // {from, to, optional, kind: 'prod'|'dev'|'dep'}
   const edgeKeys = new Set();
@@ -152,6 +170,15 @@ async function resolveDependencies(deps = {}, options = {}) {
   const queue = [];
   let queueIdx = 0;
   function enqueue(task) {
+    task.ancestors = task.ancestors || [];
+    // Overrides rewrite transitive requests before anything is fetched.
+    if (overrideRules.length && task.ancestors.length > 0) {
+      const overridden = overrideFor(overrideRules, task.name, task.spec, task.ancestors);
+      if (overridden !== null && overridden !== task.spec) {
+        task.originalSpec = task.spec;
+        task.spec = overridden;
+      }
+    }
     // Prefetch metadata in parallel; placement stays sequential.
     const alias = parseNpmAlias(task.spec);
     if (alias) prefetch(alias.realPkg);
@@ -237,6 +264,16 @@ async function resolveDependencies(deps = {}, options = {}) {
             ((ancestor.dependencies && ancestor.dependencies[name]) ||
               (ancestor.optionalDependencies &&
                 ancestor.optionalDependencies[name]));
+        }
+        if (declared && overrideRules.length) {
+          const chain = containers.slice(1, j + 1)
+            .map((c) => placed.get(c))
+            .filter(Boolean)
+            .map((e) => ({ name: e.name, version: e.version }));
+          if (chain.length) {
+            const ov = overrideFor(overrideRules, name, declared, chain);
+            if (ov !== null) declared = ov;
+          }
         }
         if (declared && !entrySatisfiesSpec(entry, declared)) safe = false;
       }
@@ -382,6 +419,7 @@ async function resolveDependencies(deps = {}, options = {}) {
       enqueue({
         parentPath: slot,
         edgeFrom: slot,
+        ancestors: [...(task.ancestors || []), { name: entry.name, version: entry.version }],
         name: depName,
         spec: child.spec,
         optional: child.optional,
@@ -464,7 +502,11 @@ async function resolveDependencies(deps = {}, options = {}) {
           ) {
             attemptedPeers.add(peerName);
             queuedPeer = true;
-            enqueue({ parentPath: "", edgeFrom: pkgPath, name: peerName,
+            enqueue({ parentPath: "", edgeFrom: pkgPath,
+              ancestors: containersFor(pkgPath).slice(1)
+                .map((c) => placed.get(c)).filter(Boolean)
+                .map((e) => ({ name: e.name, version: e.version })),
+              name: peerName,
               spec: peerRange, optional: false, kind: "dep",
               failureMode: "peer", failureRoot: null });
           } else if (!queuedPeer || attemptedPeers.has(peerName)) {
@@ -544,6 +586,7 @@ async function resolveDependencies(deps = {}, options = {}) {
       version: rootVersion,
       dependencies: sortObject(deps || {}),
       devDependencies: sortObject(devDeps),
+      ...(overridesObj ? { overrides: overridesObj } : {}),
     },
   };
   for (const p of [...placed.keys()].sort()) packages[p] = placed.get(p);
