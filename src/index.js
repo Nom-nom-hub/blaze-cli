@@ -82,6 +82,8 @@ const BOOL_FLAGS = {
   "--symlink": "symlink",
   "--no-symlink": "noSymlink",
   "--interactive": "interactive",
+  "--recursive": "recursive",
+  "--if-present": "ifPresent",
   "--yes": "yes",
   "--help": "help",
 };
@@ -93,6 +95,7 @@ const VALUE_FLAGS = {
   "--omit": "omit",
   "--package": "package",
   "--prefix": "prefix",
+  "--filter": "filter",
 };
 const SHORT_BOOL = {
   S: "save",
@@ -102,6 +105,7 @@ const SHORT_BOOL = {
   q: "quiet",
   h: "help",
   y: "yes",
+  r: "recursive",
 };
 
 /**
@@ -109,7 +113,7 @@ const SHORT_BOOL = {
  * `--` ends flag parsing; everything after it is positional/passthrough.
  */
 function parseFlags(args) {
-  const flags = { package: [] };
+  const flags = { package: [], filter: [] };
   const positionals = [];
   let passthrough = [];
   for (let i = 0; i < args.length; i++) {
@@ -130,7 +134,7 @@ function parseFlags(args) {
         if (value === undefined) {
           throw new UsageError(`Flag ${name} requires a value.`);
         }
-        if (key === "package") flags.package.push(value);
+        if (key === "package" || key === "filter") flags[key].push(value);
         else flags[key] = value;
       } else {
         throw new UsageError(`Unknown flag: ${name}`);
@@ -269,6 +273,43 @@ function collectWorkspaces(cwd, pkg) {
     if (wsPkg && wsPkg.name) workspaces.push({ name: wsPkg.name, dir, pkg: wsPkg });
   }
   return workspaces;
+}
+
+/**
+ * Select workspace packages by --filter patterns. A pattern matches:
+ * exact name ("pkg-a", "@scope/pkg-a"), name glob ("pkg-*", "@scope/*"),
+ * or path relative to root ("packages/pkg-a", "./packages/pkg-a",
+ * "packages/*"). Unknown patterns are an error, never a silent no-op.
+ */
+function workspaceMatches(ws, pattern, cwd) {
+  const pat = String(pattern).replace(/\\/g, "/");
+  const rel = path.relative(cwd, ws.dir).replace(/\\/g, "/");
+  const globToRegExp = (g) =>
+    new RegExp("^" + g.split("*").map((part) =>
+      part.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*") + "$");
+  if (pat === ws.name || pat === rel || pat === `./${rel}`) return true;
+  if (pat.includes("*")) {
+    const re = globToRegExp(pat.replace(/^\.\//, ""));
+    return re.test(ws.name) || re.test(rel);
+  }
+  // Bare directory basename, e.g. --filter pkg-a for packages/pkg-a.
+  return path.basename(ws.dir) === pat;
+}
+
+function selectWorkspaces(workspaces, patterns, cwd) {
+  if (!patterns || patterns.length === 0) return workspaces;
+  const selected = [];
+  for (const pattern of patterns) {
+    const matches = workspaces.filter((ws) => workspaceMatches(ws, pattern, cwd));
+    if (matches.length === 0) {
+      throw new UsageError(
+        `No workspace package matches --filter "${pattern}". Available: ` +
+          (workspaces.map((w) => w.name).join(", ") || "(none — is \"workspaces\" set in package.json?)"),
+      );
+    }
+    for (const ws of matches) if (!selected.includes(ws)) selected.push(ws);
+  }
+  return selected;
 }
 
 /**
@@ -527,6 +568,8 @@ async function doResolve(ctx, deps, devDeps, rootPkg) {
       // omitDev when materialising node_modules.
       omitDev: false,
       autoInstallPeers: !!ctx.flags.autoInstallPeers,
+      overrides: rootPkg ? rootPkg.overrides : undefined,
+      rootPkg: rootPkg || undefined,
       rootName: rootPkg ? rootPkg.name : undefined,
       rootVersion: rootPkg ? rootPkg.version : undefined,
       concurrency: ctx.concurrency,
@@ -689,6 +732,15 @@ async function installGlobal(ctx, specs) {
 
 /** Pick the package.json an add should edit (root, --workspace, or prompt). */
 async function pickTargetPackage(ctx, rootPkg, workspaces) {
+  if (!ctx.flags.workspace && ctx.flags.filter && ctx.flags.filter.length > 0) {
+    const selected = selectWorkspaces(workspaces, ctx.flags.filter, ctx.cwd);
+    if (selected.length !== 1) {
+      throw new UsageError(
+        `--filter matched ${selected.length} workspace packages; adding a dependency needs exactly one.`,
+      );
+    }
+    return { dir: selected[0].dir, pkg: selected[0].pkg };
+  }
   if (ctx.flags.workspace) {
     const wanted = ctx.flags.workspace;
     const found = workspaces.find(
@@ -860,9 +912,20 @@ async function cmdInstall(ctx, specs) {
     return;
   }
   const rootPkg = readPkg(ctx.cwd);
-  const workspaces = collectWorkspaces(ctx.cwd, rootPkg);
-  if (specs.length > 0) await installAdd(ctx, specs, rootPkg, workspaces);
-  else await installBare(ctx, rootPkg, workspaces);
+  const allWorkspaces = collectWorkspaces(ctx.cwd, rootPkg);
+  const filters = ctx.flags.filter || [];
+  if (filters.length > 0 && specs.length === 0) {
+    // Filtered bare install: root + selected workspaces only.
+    const selected = selectWorkspaces(allWorkspaces, filters, ctx.cwd);
+    ctx.log(`Installing root + workspace(s): ${selected.map((w) => w.name).join(", ")}`);
+    await resolveAndInstall(ctx, rootPkg, selected);
+  } else {
+    if (ctx.flags.recursive && allWorkspaces.length > 0) {
+      ctx.log(`Recursive install: root + ${allWorkspaces.length} workspace package(s).`);
+    }
+    if (specs.length > 0) await installAdd(ctx, specs, rootPkg, allWorkspaces);
+    else await installBare(ctx, rootPkg, allWorkspaces);
+  }
   if (ctx.flags.auditFix) await cmdAudit(ctx, ["fix"]);
 }
 
@@ -995,16 +1058,16 @@ function scriptEnv(ctx, extra = {}) {
 }
 
 /** Spawn a shell command, inherit stdio, resolve with its exit code. */
-function runShell(ctx, command, args, env) {
+function runShell(ctx, command, args, env, cwd = ctx.cwd) {
   return new Promise((resolve) => {
     const isWin = process.platform === "win32";
     const child = isWin
       ? spawn("cmd.exe", ["/d", "/s", "/c", command], {
-          cwd: ctx.cwd,
+          cwd,
           env,
           stdio: "inherit",
         })
-      : spawn("/bin/sh", ["-c", command], { cwd: ctx.cwd, env, stdio: "inherit" });
+      : spawn("/bin/sh", ["-c", command], { cwd, env, stdio: "inherit" });
     child.on("error", (err) => {
       console.error(`Failed to run "${command}": ${err.message}`);
       resolve(1);
@@ -1024,10 +1087,96 @@ function shellQuote(arg) {
   return `'${String(arg).replace(/'/g, `'\\''`)}'`;
 }
 
-async function cmdRun(ctx, rawArgs) {
-  const pkg = readPkg(ctx.cwd);
+async function runScriptIn(ctx, dir, pkg, scriptName, forward, label) {
   const scripts = pkg.scripts || {};
-  const scriptName = rawArgs[0];
+  const env = scriptEnv(ctx, {
+    npm_package_name: pkg.name || "",
+    npm_package_version: pkg.version || "",
+  });
+  // Workspace scripts see their own node_modules/.bin first, root second.
+  const localBin = path.join(dir, "node_modules", ".bin");
+  if (dir !== ctx.cwd) env.PATH = localBin + path.delimiter + env.PATH;
+  for (const phase of [`pre${scriptName}`, scriptName, `post${scriptName}`]) {
+    if (!scripts[phase]) continue;
+    const args = phase === scriptName ? forward : [];
+    const command =
+      scripts[phase] + (args.length ? " " + args.map(shellQuote).join(" ") : "");
+    ctx.log(chalk.gray(`> ${label ? label + " " : ""}${phase}: ${command}`));
+    const code = await runShell(ctx, command, args, {
+      ...env,
+      npm_lifecycle_event: phase,
+    }, dir);
+    if (code !== 0) return code;
+  }
+  return 0;
+}
+
+async function cmdRun(ctx, rawArgs, globalOpts = {}) {
+  // Leading workspace flags: --filter <pat> (repeatable), -r/--recursive,
+  // --if-present. Everything from the script name on is the script's.
+  const filters = [...(globalOpts.filter || [])];
+  let recursive = !!globalOpts.recursive;
+  let ifPresent = !!globalOpts.ifPresent;
+  let i = 0;
+  for (; i < rawArgs.length; i++) {
+    const arg = rawArgs[i];
+    if (arg === "--filter") {
+      if (rawArgs[i + 1] === undefined) throw new UsageError("--filter requires a value.");
+      filters.push(rawArgs[++i]);
+    } else if (arg.startsWith("--filter=")) filters.push(arg.slice(9));
+    else if (arg === "-r" || arg === "--recursive") recursive = true;
+    else if (arg === "--if-present") ifPresent = true;
+    else break;
+  }
+  const args = rawArgs.slice(i);
+  const pkg = readPkg(ctx.cwd);
+  const scriptName = args[0];
+  let forward = args.slice(1);
+  if (forward[0] === "--") forward = forward.slice(1);
+
+  if (recursive || filters.length > 0) {
+    const workspaces = collectWorkspaces(ctx.cwd, pkg);
+    const selected = selectWorkspaces(workspaces, filters, ctx.cwd);
+    if (!scriptName) {
+      for (const ws of selected) {
+        ctx.log(`${ws.name} scripts:`);
+        const names = Object.keys(ws.pkg.scripts || {});
+        if (names.length === 0) ctx.log("  (none)");
+        for (const n of names) ctx.log(`  ${n}: ${ws.pkg.scripts[n]}`);
+      }
+      return;
+    }
+    const runnable = selected.filter((ws) => (ws.pkg.scripts || {})[scriptName]);
+    const missing = selected.filter((ws) => !(ws.pkg.scripts || {})[scriptName]);
+    if (missing.length > 0 && !ifPresent && filters.length > 0) {
+      console.error(
+        `No script named "${scriptName}" in: ${missing.map((w) => w.name).join(", ")}. ` +
+          "Use --if-present to skip packages without it.",
+      );
+      process.exitCode = 1;
+      return;
+    }
+    if (runnable.length === 0) {
+      if (ifPresent) {
+        ctx.log(`No workspace package defines "${scriptName}"; skipping (--if-present).`);
+        return;
+      }
+      console.error(`No workspace package defines a script named "${scriptName}".`);
+      process.exitCode = 1;
+      return;
+    }
+    // Run every selected package; report all failures, exit with the
+    // first non-zero code so CI sees the failure.
+    let firstFailure = 0;
+    for (const ws of runnable) {
+      const code = await runScriptIn(ctx, ws.dir, ws.pkg, scriptName, forward, ws.name);
+      if (code !== 0 && firstFailure === 0) firstFailure = code;
+    }
+    if (firstFailure !== 0) process.exitCode = firstFailure;
+    return;
+  }
+
+  const scripts = pkg.scripts || {};
   if (!scriptName) {
     ctx.log("Available scripts:");
     const names = Object.keys(scripts);
@@ -1036,6 +1185,7 @@ async function cmdRun(ctx, rawArgs) {
     return;
   }
   if (!scripts[scriptName]) {
+    if (ifPresent) return;
     console.error(`No script named "${scriptName}" in package.json.`);
     const names = Object.keys(scripts);
     if (names.length) {
@@ -1045,28 +1195,8 @@ async function cmdRun(ctx, rawArgs) {
     process.exitCode = 1;
     return;
   }
-  let forward = rawArgs.slice(1);
-  if (forward[0] === "--") forward = forward.slice(1);
-  const env = scriptEnv(ctx, {
-    npm_package_name: pkg.name || "",
-    npm_package_version: pkg.version || "",
-  });
-  // pre<script> / <script> / post<script>, stopping on first failure.
-  for (const phase of [`pre${scriptName}`, scriptName, `post${scriptName}`]) {
-    if (!scripts[phase]) continue;
-    const args = phase === scriptName ? forward : [];
-    const command =
-      scripts[phase] + (args.length ? " " + args.map(shellQuote).join(" ") : "");
-    ctx.log(chalk.gray(`> ${phase}: ${command}`));
-    const code = await runShell(ctx, command, args, {
-      ...env,
-      npm_lifecycle_event: phase,
-    });
-    if (code !== 0) {
-      process.exitCode = code;
-      return;
-    }
-  }
+  const code = await runScriptIn(ctx, ctx.cwd, pkg, scriptName, forward, "");
+  if (code !== 0) process.exitCode = code;
 }
 
 /** Run an installed package bin file, inheriting stdio. */
@@ -2183,6 +2313,9 @@ Commands:
   exec [-p pkg] <cmd> [args]     Run a package bin without installing it
                                  into the project (alias: dlx)
   run <script> [-- args]         Run a package.json script (pre/post hooks)
+  --filter <pat> run <script>    Run in matching workspace package(s)
+  -r, --recursive run <script>   Run in every workspace package
+                                 (--if-present skips missing scripts)
   outdated [--json]              Show current / wanted / latest versions
   audit [fix] [--json]           Security audit; fix bumps direct deps
   list [--json] [-g]             List dependencies (alias: ls)
@@ -2243,6 +2376,8 @@ Examples:
   blaze install -g typescript
   blaze exec cowsay "hello"
   blaze run build -- --watch
+  blaze --filter pkg-a run build
+  blaze -r run test
   blaze audit fix
   blaze watch --dry-run`);
 }
@@ -2353,6 +2488,29 @@ async function main(args = [], internal = {}) {
     if (argv.length === 0) argv = ["install"];
     if (argv[0] === "--interactive") argv = ["interactive", ...argv.slice(1)];
 
+    // Global workspace flags may precede the command:
+    //   blaze --filter pkg-a run build
+    //   blaze -r run test
+    const globalOpts = { filter: [], recursive: false, ifPresent: false };
+    while (argv.length > 0) {
+      const head = argv[0];
+      if (head === "--filter") {
+        if (argv[1] === undefined) throw new UsageError("--filter requires a value.");
+        globalOpts.filter.push(argv[1]);
+        argv = argv.slice(2);
+      } else if (head.startsWith("--filter=")) {
+        globalOpts.filter.push(head.slice(9));
+        argv = argv.slice(1);
+      } else if (head === "-r" || head === "--recursive") {
+        globalOpts.recursive = true;
+        argv = argv.slice(1);
+      } else if (head === "--if-present") {
+        globalOpts.ifPresent = true;
+        argv = argv.slice(1);
+      } else break;
+    }
+    if (argv.length === 0) argv = ["install"];
+
     let command = ALIASES[argv[0]] || argv[0];
     const rest = argv.slice(1);
 
@@ -2370,12 +2528,15 @@ async function main(args = [], internal = {}) {
     // run/exec forward arguments verbatim, so they parse their own tail.
     if (command === "run" || command === "exec") {
       const ctx = makeContext({}, cwd);
-      if (command === "run") await cmdRun(ctx, rest);
+      if (command === "run") await cmdRun(ctx, rest, globalOpts);
       else await cmdExec(ctx, rest);
       return;
     }
 
     const { flags, positionals, passthrough } = parseFlags(rest);
+    flags.filter = [...globalOpts.filter, ...(flags.filter || [])];
+    if (globalOpts.recursive) flags.recursive = true;
+    if (globalOpts.ifPresent) flags.ifPresent = true;
     if (flags.help) {
       printHelp();
       return;
@@ -2504,4 +2665,4 @@ async function main(args = [], internal = {}) {
   }
 }
 
-module.exports = { main, printHelp, parsePackageArg, parseSpec };
+module.exports = { main, printHelp, parsePackageArg, parseSpec, selectWorkspaces, workspaceMatches, collectWorkspaces };
