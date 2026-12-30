@@ -131,7 +131,7 @@ async function main() {
     // 1. Wait for the watcher to report that it is up.
     log("Waiting for the watcher to start...");
     const started = await waitFor(
-      () => output.includes("Watching for new imports/requires"),
+      () => output.includes("Watching for new imports"),
       30000,
     );
     if (!started) {
@@ -202,24 +202,29 @@ async function main() {
     }
     log(`✅ The installed package works: ${probeOutput.trim()}`);
 
-    // 5. The watcher must also notice a change in a different file.
+    // 5. The watcher must also notice a second file importing a second
+    //    missing package. (The v2 watcher is intentionally silent on
+    //    changes that introduce no missing import, so the change under
+    //    test is a real new import, and the assertion is that the package
+    //    lands — not merely that a log line appeared.)
     const other = path.join(projectDir, "other.js");
     fs.writeFileSync(other, "console.log('initial');\n");
     await new Promise((resolve) => setTimeout(resolve, 2000));
-    const before = output.length;
-    fs.writeFileSync(other, "console.log('changed');\n");
-    const noticed = await waitFor(
-      () => output.length > before && output.includes("other.js"),
-      30000,
+    fs.writeFileSync(other, 'const uniq = require("uniq");\nconsole.log(uniq);\n');
+    const secondInstalled = await waitFor(
+      () =>
+        fs.existsSync(path.join(projectDir, "node_modules", "uniq")) &&
+        output.includes("other.js"),
+      WATCH_TIMEOUT_MS,
     );
-    if (!noticed) {
+    if (!secondInstalled) {
       fail(
-        "The watcher did not report a change in a second file.\n" +
+        "The watcher did not install the second file's missing package.\n" +
           `Output so far:\n${output}`,
       );
       return;
     }
-    log("✅ The watcher noticed a change in a second file");
+    log("✅ The watcher installed a second file's missing package");
 
     if (exited) {
       fail(`The watcher exited unexpectedly with code ${exitCode}.`);
@@ -240,7 +245,7 @@ async function main() {
     }
     try {
       fs.rmSync(projectDir, { recursive: true, force: true });
-    } catch {}
+    } catch { /* best-effort cleanup */ }
   }
 }
 

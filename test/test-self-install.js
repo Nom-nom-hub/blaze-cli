@@ -17,16 +17,6 @@ function assertEqual(actual, expected, message) {
   console.log(`✅ ${message}`);
 }
 
-// Helper function to get package version from package.json
-function getPackageVersion(pkgPath) {
-  try {
-    const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
-    return pkg.version;
-  } catch (error) {
-    return null;
-  }
-}
-
 // Create a temporary directory
 const testDir = path.join(__dirname, 'test-self-install');
 if (fs.existsSync(testDir)) {

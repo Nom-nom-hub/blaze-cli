@@ -1,5 +1,5 @@
 const assert = require("assert");
-const { parseGithubSpec, sanitizePackageDirName } = require("../lib/installTree");
+const { parseGithubSpec } = require("../lib/installTree");
 const { isGithubOrTarballSpec } = require("../lib/resolveDependencies");
 
 (async () => {

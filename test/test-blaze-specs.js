@@ -103,9 +103,15 @@ console.log("Testing GitHub spec vs registry package detection...\n");
 {
   const dir = makeProject("github");
   const result = tryInstall(dir, "sindresorhus/slugify");
-  const installed = fs.existsSync(
-    path.join(dir, "node_modules", "sindresorhus-slugify"),
-  );
+  // v2 installs a GitHub spec under the package's own name (like npm:
+  // `npm install sindresorhus/slugify` lands in node_modules/slugify),
+  // not the v1 `user-repo` directory name.
+  const installedPkg = path.join(dir, "node_modules", "slugify", "package.json");
+  const installed =
+    fs.existsSync(installedPkg) &&
+    // The package's own name is "@sindresorhus/slugify"; it lands in
+    // node_modules/slugify.
+    JSON.parse(fs.readFileSync(installedPkg, "utf8")).name.endsWith("slugify");
   check(
     "GitHub spec sindresorhus/slugify installs from GitHub",
     result.ok && installed,
