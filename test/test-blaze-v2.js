@@ -340,6 +340,47 @@ async function main() {
     }
   });
 
+  check("importPackageLock keeps workspace link entries in sync (no version/integrity)", () => {
+    const dir = tmpDir("import-link");
+    try {
+      fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify(rootPkg));
+      fs.writeFileSync(
+        path.join(dir, "package-lock.json"),
+        JSON.stringify({
+          name: "app",
+          version: "1.0.0",
+          lockfileVersion: 3,
+          packages: {
+            "": { name: "app", version: "1.0.0", dependencies: rootPkg.dependencies },
+            "node_modules/a": {
+              version: "1.0.0",
+              resolved: "https://registry.example.com/a/-/a-1.0.0.tgz",
+              integrity: "sha512-aaa",
+            },
+            "node_modules/b": {
+              version: "1.0.0",
+              resolved: "https://registry.example.com/b/-/b-1.0.0.tgz",
+              integrity: "sha512-bbb",
+            },
+            // Exactly how npm records a workspace: no version, no
+            // integrity on the link entry; version on the target entry.
+            "node_modules/pkg-b": { resolved: "packages/pkg-b", link: true },
+            "packages/pkg-b": { version: "1.0.0", dependencies: { a: "^1.0.0" } },
+          },
+        }),
+      );
+      const imported = importPackageLock(dir);
+      const link = imported.packages["node_modules/pkg-b"];
+      assert.strictEqual(link.link, true);
+      assert.strictEqual(link.resolved, "link:packages/pkg-b");
+      assert.strictEqual(link.version, "1.0.0");
+      const { ok, problems } = verifyLockfileSync(imported, rootPkg);
+      assert.strictEqual(ok, true, problems.join("; "));
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   check("importPackageLock returns null when there is nothing to import", () => {
     const dir = tmpDir("import-none");
     try {

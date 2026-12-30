@@ -128,6 +128,7 @@ function depsEqual(a, b) {
 function isPassthroughResolved(entry) {
   const r = entry.resolved || "";
   return (
+    entry.link === true ||
     r.startsWith("file:") ||
     r.startsWith("link:") ||
     r.startsWith("workspace:") ||
@@ -210,7 +211,13 @@ function verifyLockfileSync(lock, pkgJson = {}) {
 
   for (const [pkgPath, entry] of Object.entries(packages)) {
     if (pkgPath === "") continue;
-    if (!entry.version) problems.push(`${pkgPath}: missing version`);
+    // Workspace/link entries (npm records them as
+    // { resolved: "packages/foo", link: true } with no version or
+    // integrity) are symlinked from disk, never fetched, so the
+    // version/resolved/integrity requirements below do not apply.
+    if (!entry.version && !isPassthroughResolved(entry)) {
+      problems.push(`${pkgPath}: missing version`);
+    }
     if (!isPassthroughResolved(entry)) {
       if (!entry.resolved) problems.push(`${pkgPath}: missing resolved URL`);
       if (!entry.integrity && !entry.shasum) {
@@ -265,9 +272,25 @@ function nameFromPath(pkgPath) {
   return idx === -1 ? pkgPath : pkgPath.slice(idx + "node_modules/".length);
 }
 
-function normalizeImportedEntry(pkgPath, entry) {
+function normalizeImportedEntry(pkgPath, entry, allPackages) {
   const out = { name: entry.name || nameFromPath(pkgPath), version: entry.version };
-  if (entry.resolved) out.resolved = entry.resolved;
+  if (entry.link) {
+    // npm workspace link: { resolved: "packages/foo", link: true }, no
+    // version/integrity on the link entry itself; the version lives on
+    // the target entry ("packages/foo"). Represent it in blaze's own
+    // link: form so installTree symlinks it instead of fetching it.
+    out.link = true;
+    const target =
+      allPackages && entry.resolved ? allPackages[entry.resolved] : null;
+    if (!out.version && target && target.version) out.version = target.version;
+    if (entry.resolved) {
+      out.resolved = entry.resolved.startsWith("link:")
+        ? entry.resolved
+        : `link:${entry.resolved}`;
+    }
+  } else if (entry.resolved) {
+    out.resolved = entry.resolved;
+  }
   if (entry.integrity) out.integrity = entry.integrity;
   out.dev = !!(entry.dev || entry.devOptional);
   out.optional = !!entry.optional;
@@ -323,7 +346,7 @@ function importPackageLock(cwd = process.cwd()) {
       if (!pkgPath.startsWith("node_modules/") && !pkgPath.includes("/node_modules/")) {
         continue;
       }
-      packages[pkgPath] = normalizeImportedEntry(pkgPath, entry || {});
+      packages[pkgPath] = normalizeImportedEntry(pkgPath, entry || {}, parsed.packages);
     }
     const rootEntry = parsed.packages[""] || {};
     packages[""] = {

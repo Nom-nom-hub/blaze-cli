@@ -1,5 +1,19 @@
 # Changelog
 
+## v2.1.1 — 2026-12-29
+
+### Fixed
+
+- **package-lock.json import no longer rejected for workspace projects.**
+  npm records workspace links as `{ resolved: "packages/foo", link: true }`
+  with no version or integrity; blaze's lockfile sync check treated that
+  as corruption, discarded the whole import, and fresh-resolved instead —
+  so installs drifted from the lockfile (newer versions, peer dependencies
+  npm would have installed missing). Link entries are now imported as
+  `link:` entries with the version taken from the workspace target, and
+  exempt from version/integrity verification. Tree parity vs `npm ci` on
+  this repo: 334 vs 334 packages, zero differences.
+
 ## v2.1.0 — 2026-12-29
 
 ### Added
