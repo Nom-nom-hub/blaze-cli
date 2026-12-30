@@ -1,5 +1,17 @@
 # Changelog
 
+## v2.1.3 — 2026-12-29
+
+### Security
+
+- Dependency security updates (supersedes Aikido PRs #13–#19):
+  axios 1.10.0 → 1.23.0, form-data 4.0.3 → 4.0.7,
+  lodash 4.17.21 → 4.18.1, follow-redirects 1.15.9 → 1.16.3,
+  glob 11.0.3 → 11.1.0, bundle-name 4.1.0 → 4.1.1,
+  tar 7.4.3 → 7.5.24 (normal registry release, no fork).
+- Regenerated `blaze-lock.json` (lockfile v2) alongside
+  `package-lock.json`; tree parity vs npm remains exact.
+
 ## v2.1.2 — 2026-12-29
 
 ### Fixed
