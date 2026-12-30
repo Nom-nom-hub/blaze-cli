@@ -1,11 +1,11 @@
 {
   "name": "blaze-install",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "lockfileVersion": 2,
   "packages": {
     "": {
       "name": "blaze-install",
-      "version": "2.2.0",
+      "version": "2.2.1",
       "dependencies": {
         "axios": "^1.23.0",
         "boxen": "^5.1.2",

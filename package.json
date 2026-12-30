@@ -1,6 +1,6 @@
 {
   "name": "blaze-install",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "Fast npm alternative for Node.js: hardlinked store, real lockfile with frozen installs, .npmrc/private registries, and blaze watch auto-installs missing imports",
   "main": "lib/index.js",
   "bin": {

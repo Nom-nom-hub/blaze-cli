@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.2.1 — 2026-12-29
+
+### Fixed
+
+- README logo and relative links now use absolute GitHub URLs so the
+  logo renders on npm (npm does not resolve relative image paths).
+
 ## v2.2.0 — 2026-12-29
 
 ### Added

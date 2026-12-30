@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="blaze-dark.png" alt="blaze-install logo" width="260"/>
+  <img src="https://raw.githubusercontent.com/Nom-nom-hub/blaze-cli/main/blaze-dark.png" alt="blaze-install logo" width="260"/>
 </p>
 
 <p align="center">
@@ -189,7 +189,7 @@ CLI flags override both.
 
 ## Benchmarks
 
-The benchmark script lives in [`benchmarks/`](benchmarks/benchmark.js):
+The benchmark script lives in [`benchmarks/`](https://github.com/Nom-nom-hub/blaze-cli/blob/main/benchmarks/benchmark.js):
 cold (empty cache/store) vs warm (cache reused) installs of a fixed small
 dependency set into temp projects, blaze vs npm, median of N runs, table +
 JSON output.
@@ -311,4 +311,4 @@ npm run benchmark
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](https://github.com/Nom-nom-hub/blaze-cli/blob/main/LICENSE).
