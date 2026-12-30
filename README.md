@@ -72,6 +72,13 @@ blaze install --ci             # frozen lockfile install for CI
 - **Everyday verbs.** Multi-package install/uninstall/update, `exec`/`dlx`,
   global installs (`-g`), `--omit=dev`, `-S`/`-D`/`-E`, script argument
   forwarding with pre/post hooks, workspaces, offline installs from cache.
+- **`overrides` that stick.** npm-compatible `overrides` in package.json —
+  plain pins, scoped names, `parent>child`, nested objects, `"$dep"`
+  references — honoured by the resolver and recorded in the lockfile, so
+  frozen installs verify them too.
+- **Workspace filter + recursive run.** `blaze --filter pkg-a run build`,
+  `blaze -r run test`, name/path globs (`@scope/*`, `packages/*`),
+  `--if-present` to skip packages without the script.
 
 ## Commands
 
@@ -88,6 +95,8 @@ update [pkg...]                Update within ranges, or named packages
 exec [-p pkg] <cmd> [args]     Run a package bin without installing it
                                into the project (alias: dlx)
 run <script> [-- args]         Run a package.json script (pre/post hooks)
+--filter <pat> run <script>    Run in matching workspace package(s)
+-r, --recursive run <script>   Run in every workspace package
 outdated [--json]              Show current / wanted / latest versions
 audit [fix] [--json]           Security audit; fix bumps direct deps
 list [--json] [-g]             List dependencies (alias: ls)
@@ -214,16 +223,49 @@ hardlinked store shows.
   scoped/subpath/side-effect/dynamic imports, and `.npmrc` registries/auth
   are honoured in every fetch path.
 
+## Overrides
+
+npm-compatible `overrides` pin transitive dependencies:
+
+```json
+{
+  "overrides": {
+    "shared": "1.5.0",
+    "@scope/lib": "^2.0.0",
+    "parent>child": "1.0.0",
+    "parent": { ".": "1.0.0", "child": "2.0.0" },
+    "other": "$shared"
+  }
+}
+```
+
+Longest matching parent path wins. Like npm, an override cannot
+contradict a direct dependency — change the dependency itself, or use
+`"$name"` to reuse its spec for transitive copies. Overrides are
+recorded in `blaze-lock.json`; `--frozen-lockfile` fails if they drift.
+
+## Workspaces
+
+```sh
+blaze --filter pkg-a run build     # one package, by name
+blaze run --filter "@scope/*" test # glob, after the command works too
+blaze -r run build                 # every workspace package
+blaze -r run --if-present test     # skip packages without the script
+blaze --filter packages/pkg-a install lodash
+blaze -r install                   # root + all workspaces
+```
+
+Filters match exact names, name globs, root-relative paths, and path
+globs. An unknown filter is an error, never a silent no-op. Recursive
+run executes every selected package and exits with the first failure.
+
 ## Known limits
 
 Honest list, so you can decide with eyes open:
 
-- No `overrides` support yet.
 - `blaze publish` is not implemented — use `npm publish`.
 - Peer dependencies warn visibly; auto-install is opt-in
   (`--auto-install-peers`).
-- Workspaces link and install together; there is no `--filter` or
-  recursive run yet.
 
 ## Development
 

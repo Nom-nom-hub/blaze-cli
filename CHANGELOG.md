@@ -1,5 +1,25 @@
 # Changelog
 
+## v2.1.0 — 2026-12-29
+
+### Added
+
+- **`overrides` support (npm-compatible):** plain pins, scoped names,
+  `parent>child` paths, parent/child range qualifiers, nested objects
+  with `"."`, and `"$dep"` references to direct-dependency specs.
+  Honoured by the resolver, recorded in `blaze-lock.json`, and verified
+  by `--frozen-lockfile`. Direct-dependency contradictions error like npm.
+- **Workspace `--filter` + recursive run:** `blaze --filter pkg-a run
+  build`, `blaze run --filter "@scope/*" test`, `blaze -r run build`,
+  `--if-present`, filtered/recursive install. Filters match names, name
+  globs, root-relative paths, and path globs; unknown filters error.
+
+### Removed from Known limits
+
+- "No `overrides` support yet" and "no `--filter` or recursive run" —
+  both shipped. `blaze publish` (use `npm publish`) and opt-in peer
+  auto-install remain, by design.
+
 ## v2.0.0 — 2026-12-29
 
 Blaze 2.0 — correct by default: real lockfile, private registries,

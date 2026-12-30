@@ -1,13 +1,13 @@
 {
   "name": "blaze-install",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Fast npm alternative for Node.js: hardlinked store, real lockfile with frozen installs, .npmrc/private registries, and blaze watch auto-installs missing imports",
   "main": "lib/index.js",
   "bin": {
     "blaze": "bin/blaze-install.js"
   },
   "scripts": {
-    "test": "node test/test-blaze-v2.js && node test/test-blaze-features.js && node test/test-blaze-plugins.js && node test/test-blaze-specs.js && node test/test-blaze-request-options.js && node test/test-blaze-proxy.js && node test/test-blaze-github-fallback.js && node test/test-blaze-watch.js && node test/blaze-watch-test.js",
+    "test": "node test/test-blaze-v2.js && node test/test-blaze-features.js && node test/test-blaze-plugins.js && node test/test-blaze-specs.js && node test/test-blaze-request-options.js && node test/test-blaze-proxy.js && node test/test-blaze-github-fallback.js && node test/test-blaze-watch.js && node test/blaze-watch-test.js && node test/test-blaze-v21.js",
     "lint": "eslint src bin test benchmarks",
     "benchmark": "node benchmarks/benchmark.js",
     "prepare": "tsc",
