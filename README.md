@@ -116,7 +116,11 @@ status [--json]                Cache/store locations, sizes and counts
 version [x.y.z|patch|minor|major] [--git]
                                Print blaze version, or bump package.json
                                (git commit/tag only with --git)
-publish                        Not supported yet (use npm publish)
+pack [dir] [--dry-run] [--json] [--pack-destination <dir>]
+                               Create the publish tarball (npm file rules)
+publish [dir] [--tag <tag>] [--access public|restricted]
+        [--registry <url>] [--otp <code>] [--dry-run] [--strict]
+                               Publish to the registry (.npmrc auth)
 help, --help                   Show this help
 --version, -v                  Print blaze version
 --interactive                  Interactive menu (TTY only)
@@ -216,8 +220,7 @@ hardlinked store shows.
 - Packages are hardlinked from the store by default instead of copied.
   Hardlinked files share inodes with the store — if a lifecycle script
   rewrites files inside its own package, use `--link-strategy copy`.
-- `blaze publish` no longer pretends: it is not supported, use
-  `npm publish`. `blaze upgrade` is now an alias of `update`, and
+- `blaze upgrade` is now an alias of `update`, and
   `blaze audit fix` is a real subcommand.
 - Multi-package arguments work everywhere (`install a b c`), watch sees
   scoped/subpath/side-effect/dynamic imports, and `.npmrc` registries/auth
@@ -259,13 +262,43 @@ Filters match exact names, name globs, root-relative paths, and path
 globs. An unknown filter is an error, never a silent no-op. Recursive
 run executes every selected package and exits with the first failure.
 
+## Pack & publish
+
+```sh
+blaze pack --dry-run            # show exactly what would ship
+blaze pack                      # write name-version.tgz
+blaze publish --dry-run         # pack + summary, no network
+blaze publish                   # publish to the .npmrc registry
+blaze publish --access public   # scoped packages default to restricted
+blaze publish --tag next --otp 123456
+```
+
+File selection follows npm's rules exactly — `files` whitelist,
+`.npmignore`, `.gitignore` fallback, always-included
+package.json/README/LICENSE/main/bin, bundled dependencies — using
+the same `npm-packlist` library npm uses, verified file-for-file
+against `npm pack` in the test suite. One deliberate hardening on
+top: secret-looking files (`.env*` except `.env.example`, private
+keys, credential files, `.npmrc`) are always excluded and reported,
+even if `files` would include them.
+
+Publishing refuses `private: true` packages and already-published
+versions (checked before upload), warns on a dirty git tree
+(`--strict` blocks), prints a summary before uploading, and runs
+lifecycle scripts in npm order (`prepublishOnly`, `prepack`,
+`prepare`, `postpack`, `publish`, `postpublish`). Registry and auth
+come from `.npmrc` including per-scope registries and `${ENV_VAR}`
+tokens; `publishConfig` registry/tag/access are honoured. If the
+registry challenges for a one-time password, blaze prompts on a TTY
+or takes `--otp <code>`.
+
 ## Known limits
 
 Honest list, so you can decide with eyes open:
 
-- `blaze publish` is not implemented — use `npm publish`.
 - Peer dependencies warn visibly; auto-install is opt-in
-  (`--auto-install-peers`).
+  (`--auto-install-peers`). That one is by design: silently
+  auto-installing peers is how trees get weird.
 
 ## Development
 

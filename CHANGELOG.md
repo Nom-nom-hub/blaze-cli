@@ -1,5 +1,34 @@
 # Changelog
 
+## v2.2.0 — 2026-12-29
+
+### Added
+
+- **`blaze pack` + `blaze publish`, done right.** File selection uses
+  `npm-packlist` (the library npm itself uses) driven by a minimal
+  tree adapter for bundled dependencies and workspaces, and is
+  verified file-for-file against `npm pack --dry-run --json` across
+  fixture shapes in the test suite: `files` whitelist with negations,
+  `.npmignore`, `.gitignore` fallback, nested ignore files, scoped
+  globs, bundled deps, always-included files.
+- Secret-looking files (`.env*` except example/sample/template,
+  private keys, credential files, `.npmrc`) are always excluded from
+  the tarball and reported — a deliberate hardening over npm.
+- Deterministic tarballs (`package/` prefix, portable headers, fixed
+  mtime, bin executable bit), sha512 integrity + sha1 shasum.
+- Publish protocol: existing-version check before upload, metadata
+  document with dist-tags/access/readme, base64 tarball attachment,
+  `.npmrc` registry/auth (per-scope, `${ENV_VAR}`), `publishConfig`,
+  `--tag`, `--access`, `--registry`, `--otp` + interactive OTP
+  prompt, `--dry-run` (zero network), `--strict` dirty-tree block,
+  lifecycle scripts in npm order, human-mapped registry errors.
+  `private: true` and missing declared bin/main are refused.
+
+### Removed from Known limits
+
+- "`blaze publish` is not implemented" — shipped. The only remaining
+  known limit is opt-in peer auto-install, by design.
+
 ## v2.1.3 — 2026-12-29
 
 ### Security

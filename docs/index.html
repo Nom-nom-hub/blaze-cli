@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<meta name="description" content="blaze-install v2.1.3 — a fast Node.js package manager. Correct hoisted/nested tree, lockfile v2 with frozen installs, .npmrc private registries, hardlinked store, and blaze watch: installs missing imports as you write them." />
+<meta name="description" content="blaze-install v2.2.0 — a fast Node.js package manager. Correct hoisted/nested tree, lockfile v2 with frozen installs, .npmrc private registries, hardlinked store, and blaze watch: installs missing imports as you write them." />
 <meta name="theme-color" content="#F4EAD8" />
 <title>blaze-install — Node package manager. Write the import. Blaze installs it.</title>
 <link rel="icon" type="image/svg+xml" href="logo.svg" />
@@ -212,7 +212,7 @@
 <div class="strip">
   <div class="wrap">
     <span>blaze-install <b>·</b> Node Package Manager</span>
-    <span>Version <b>2.1.3</b> <b>·</b> Node.js ≥ 18 <b>·</b> MIT</span>
+    <span>Version <b>2.2.0</b> <b>·</b> Node.js ≥ 18 <b>·</b> MIT</span>
   </div>
 </div>
 
@@ -220,7 +220,7 @@
   <div class="halftone" aria-hidden="true"></div>
   <div class="wrap mast-grid">
     <div class="mast-left">
-      <p class="kicker">Official entry <span class="no">No. 2.1.3</span> — npm-compatible</p>
+      <p class="kicker">Official entry <span class="no">No. 2.2.0</span> — npm-compatible</p>
       <h1><span class="l1">Blaze</span><span class="l2"><span class="dash">–</span>install</span></h1>
       <p class="tagline">Write the import. <em>Blaze installs it.</em></p>
     </div>
@@ -247,7 +247,7 @@
 <div class="wrap">
   <nav class="parts" aria-label="Feature summary">
     <span>Watch mode</span><span>Lockfile v2</span><span>Hardlinked store</span>
-    <span>.npmrc registries</span><span>Exec / dlx</span><span>Audit fix</span><span>Overrides</span><span>Workspace filter</span>
+    <span>.npmrc registries</span><span>Exec / dlx</span><span>Audit fix</span><span>Overrides</span><span>Workspace filter</span><span>Pack / publish</span>
   </nav>
 </div>
 
@@ -307,7 +307,7 @@ Added uuid@^14.0.3 to dependencies.
 <span class="ok">✔ Installed 3 package(s) from blaze-lock.json.</span></pre>
         </div>
 
-        <div class="slip-foot"><span>blaze-install v2.1.3</span><span>Tear here — keep the fast half</span></div>
+        <div class="slip-foot"><span>blaze-install v2.2.0</span><span>Tear here — keep the fast half</span></div>
         <div class="perf bot" aria-hidden="true"></div>
       </div>
     </div>
@@ -430,6 +430,14 @@ Added uuid@^14.0.3 to dependencies.
             <code>blaze -r run test</code>, name/path globs,
             <code>--if-present</code>. Unknown filters fail loud.</td>
           </tr>
+          <tr>
+            <th scope="row"><span class="n">11</span>Pack / publish</th>
+            <td><code>blaze pack</code> and <code>blaze publish</code> with
+            npm-exact file selection (verified against <code>npm pack</code>),
+            secret files always excluded and reported, existing versions
+            refused before upload, OTP support, <code>--dry-run</code>
+            with zero network.</td>
+          </tr>
         </tbody>
       </table>
     </div>
@@ -476,7 +484,7 @@ Added uuid@^14.0.3 to dependencies.
       <a href="https://www.npmjs.com/package/blaze-install">npm — blaze-install</a>
       <a href="https://github.com/Nom-nom-hub/blaze-cli/issues">Issues</a>
     </nav>
-    <p class="foot-meta">blaze-install v2.1.3 · MIT license · Node.js ≥ 18 · Printed on cream</p>
+    <p class="foot-meta">blaze-install v2.2.0 · MIT license · Node.js ≥ 18 · Printed on cream</p>
   </div>
 </footer>
 
